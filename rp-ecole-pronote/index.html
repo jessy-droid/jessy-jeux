@@ -292,7 +292,7 @@ nav button.on{color:#1f5fc9;background:#e7efff}
 .syncpill{display:inline-block;margin-top:11px;max-width:100%;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:99px;padding:7px 13px;font-size:12px;font-weight:700;position:relative;z-index:1;text-align:left}
 .syncpill.synced{background:rgba(16,185,129,.30)}
 .syncpill.syncing,.syncpill.connecting{background:rgba(255,255,255,.24)}
-.syncpill.offline,.syncpill.error{background:rgba(245,158,11,.36)}
+.syncpill.offline,.syncpill.error,.syncpill.local{background:rgba(245,158,11,.36)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(59,130,246,.35);outline-offset:2px}
 @media(max-width:360px){
  main{padding-right:11px;padding-left:11px}
@@ -391,7 +391,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div><h1 id="headName">Mme Perrin</h1><p id="headMeta">Mathématiques · Professeure principale de Terminale B</p></div>
   </div>
   <div class="searchbar" id="searchWrap"><input id="globalSearch" type="search" placeholder="🔎 Recherche globale : élève, devoir, évaluation, document…" aria-label="Recherche globale"></div>
-  <button type="button" id="syncStatus" class="syncpill local" onclick="retryCloudSync()" aria-live="polite" title="État de la sauvegarde en ligne — toucher pour synchroniser maintenant">💾 Sauvegarde locale</button>
+  <button type="button" id="syncStatus" class="syncpill local" onclick="retryCloudSync()" aria-live="polite" title="État de la synchronisation partagée — toucher pour synchroniser maintenant">💾 Sauvegarde locale</button>
   <div id="sessionBar"></div>
 </header>
 
@@ -480,8 +480,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    <form class="portalform" id="form-eleve" onsubmit="return loginEleve(event)">
     <h2>Espace élève</h2>
     <p class="sub">Tes notes, ton emploi du temps, tes devoirs, ta vie scolaire…</p>
-    <p class="hint">🔑 RP fictif : identifiant sur ta carte de lycéen, ex. <strong>ELV-2026-001</strong> (Léa Martin) · code PIN <strong>0000</strong> par défaut.</p>
-    <div class="field"><label for="loginEleveIdent">Identifiant élève</label><input id="loginEleveIdent" autocomplete="username" placeholder="Ex : ELV-2026-001" value="ELV-2026-001"></div>
+    <p class="hint">🔑 Ton identifiant t’est donné par l’administration à la création de ton compte (format <strong>ELV-2026-XXX</strong>) · code PIN <strong>0000</strong> par défaut.</p>
+    <div class="field"><label for="loginEleveIdent">Identifiant élève</label><input id="loginEleveIdent" autocomplete="username" placeholder="Ex : ELV-2026-001"></div>
     <div class="field"><label for="loginElevePin">Code PIN</label><input id="loginElevePin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
     <button class="btn" type="submit">Se connecter</button>
    </form>
@@ -505,7 +505,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    </form>
   </div>
   <div class="portalfoot">
-   <button type="button" id="syncStatusPortal" class="syncpill local" onclick="retryCloudSync()" aria-live="polite" title="État de la sauvegarde en ligne — toucher pour synchroniser maintenant">💾 Sauvegarde locale</button><br>
+   <button type="button" id="syncStatusPortal" class="syncpill local" onclick="retryCloudSync()" aria-live="polite" title="État de la synchronisation partagée — toucher pour synchroniser maintenant">💾 Sauvegarde locale</button><br>
    <button type="button" id="portalBack" style="display:none" onclick="closePortal()">↩️ Retour à ma session</button>
    <span style="color:rgba(255,255,255,.55);font-size:11.5px;font-weight:600">RP fictif · données de démonstration</span>
   </div>
@@ -523,17 +523,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <input type="file" id="jsonImport" accept=".json,application/json" style="display:none">
 <div class="toast" id="toast"></div>
 <script>
-/* ============ RP École Pronote — Espace Professeur ============
-   Base de données fictive unique : toutes les pages lisent et écrivent
-   dans le même objet DB, sauvegardé automatiquement dans le navigateur
-   (localStorage) ET en ligne sur Supabase (table pronote_data, ligne
-   name='etat', connexion anonyme), et exportable / importable en JSON
-   depuis les Paramètres. Hors ligne, la sauvegarde locale prend le
-   relais et la synchronisation repart au retour du réseau. */
+/* ============ RP École Pronote — Lycée Jules Ferry ============
+   Base unique partagée : toutes les pages (prof, élève, vie scolaire,
+   admin) lisent et écrivent dans le même objet DB, synchronisé en
+   temps réel entre tous les utilisateurs via Supabase (table
+   pronote_shared, une seule ligne pour tout le lycée) et gardé aussi
+   dans le navigateur pour le hors ligne. Aucun élève factice : les
+   élèves n'existent que si l'admin a créé leur compte. Export /
+   import JSON depuis les Paramètres. */
 var TODAY='2026-12-14';
-/* Clé v3 : reset demandé — l'ancienne sauvegarde locale (v2) est
-   abandonnée, on repart de la base de départ (avec la note de
-   concorde à 20/20 pour toute la Terminale B). */
+/* Clé v3 conservée : les anciennes sauvegardes locales sont migrées
+   (les élèves factices pré-remplis sont supprimés, voir
+   purgeFakeStudents). */
 var LS_KEY='rp-pronote-prof-json-v3';
 var SUBJECTS=[
  {name:'Mathématiques',prof:'Mme Perrin',coef:7,color:'#2563eb'},
@@ -550,7 +551,8 @@ var LEVELS=['Non atteint','Partiellement atteint','Atteint','Expert'];
 var LEVEL_COLORS=['#dc2626','#f59e0b','#07815f','#2563eb'];
 var SUIVI=['Non rendu','Rendu','Rendu en retard','À corriger','Corrigé'];
 /* Effectifs réalistes par classe (24 à 32 élèves). */
-var CLASS_TARGETS={'Terminale B':28,'Terminale A':26,'Première A':30,'Première B':27,'Seconde A':32,'Seconde C':29};
+/* Pas d'effectifs cibles : les classes ne contiennent que les élèves
+   dont l'admin a créé le compte. */
 var TRIMESTRES=['Trimestre 1','Trimestre 2','Trimestre 3'];
 var EVAL_KINDS=['Contrôle','Interrogation','Devoir maison','TP','Examen blanc','Rattrapage'];
 /* Modèles d'appréciation de bulletin (conseil de classe). */
@@ -700,46 +702,21 @@ function fmtDate(iso){
 function daysBetween(a,b){return Math.round((new Date(b)-new Date(a))/86400000)}
 function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on')},2800)}
 
-/* ---------- Données fictives de départ ---------- */
+/* ---------- Base de départ ----------
+   Aucun élève factice, aucune note pré-remplie : les classes sont
+   vides au départ. Un élève n'existe (listes, classe, appel, notes,
+   bulletins, vie scolaire…) que lorsque l'admin crée son compte
+   élève. Seuls le cadre du lycée (emploi du temps du prof, matières,
+   compétences, comptes prof / vie scolaire / admin, annonces) est
+   présent d'emblée. */
 function seedDB(){
- var students=[
-  [1,'Léa','Martin','Terminale B','#fbbf24','2008-03-12','Demi-pensionnaire · Option maths expertes · LV2 espagnol'],
-  [2,'Noah','Bernard','Terminale B','#93c5fd','2008-07-25','Externe · Spécialité NSI · Club robotique'],
-  [3,'Jade','Petit','Terminale B','#f9a8d4','2008-01-30','Interne · Option latin · Déléguée de classe'],
-  [4,'Raphaël','Girard','Terminale B','#67e8f9','2008-11-05','Demi-pensionnaire · Spécialité physique-chimie'],
-  [5,'Inès','Colin','Terminale B','#a7f3d0','2008-05-17','Externe · Option théâtre'],
-  [6,'Lucas','Nguyen','Terminale B','#fca5a5','2008-09-02','Demi-pensionnaire · LV2 allemand'],
-  [7,'Zoé','Lambert','Terminale A','#6ee7b7','2008-04-21','Demi-pensionnaire · Spécialité HGGSP'],
-  [8,'Nathan','Roche','Terminale A','#c4b5fd','2008-12-08','Externe · Option sport'],
-  [9,'Louis','Moreau','Première A','#86efac','2009-02-14','Demi-pensionnaire · Spécialité maths'],
-  [10,'Emma','Leroy','Première A','#fda4af','2009-06-19','Interne · Option arts plastiques'],
-  [11,'Maël','Fontaine','Première A','#fdba74','2009-10-03','Externe · Club échecs'],
-  [12,'Adam','Roy','Première A','#a5b4fc','2009-08-27','Demi-pensionnaire · LV2 italien'],
-  [13,'Mia','Bonnet','Première B','#f9a8d4','2009-03-08','Demi-pensionnaire · Spécialité SES'],
-  [14,'Anna','Mercier','Première B','#fcd34d','2009-11-23','Externe · Option musique'],
-  [15,'Jules','Henry','Première B','#93c5fd','2009-05-31','Demi-pensionnaire · Section basket'],
-  [16,'Ethan','Dupont','Seconde A','#a5b4fc','2010-01-16','Externe · LV2 espagnol'],
-  [17,'Rose','Garnier','Seconde A','#fca5a5','2010-07-09','Demi-pensionnaire · Option cinéma'],
-  [18,'Hugo','Roux','Seconde C','#c4b5fd','2010-04-04','Demi-pensionnaire · Club robotique'],
-  [19,'Chloé','Fournier','Seconde C','#fcd34d','2010-09-28','Interne · Option latin'],
-  [20,'Timéo','Blanc','Seconde C','#67e8f9','2010-12-01','Externe · Section football'],
-  [21,'Lina','Faure','Première A','#fda4af','2009-01-11','Demi-pensionnaire · Spécialité SVT']
- ].map(function(a){return {id:a[0],first:a[1],last:a[2],cls:a[3],color:a[4],dob:a[5],info:a[6],ident:'ELV-2026-'+String(a[0]).padStart(3,'0'),pin:'0000'}});
- /* Seule donnée de départ : la note de concorde à 20/20 pour tous
-    les élèves de Terminale B. Publiée et NON verrouillée : elle
-    évolue ensuite à la main (comportement, assiduité, travail),
-    sans dépasser 20. Les élèves de Terminale B ajoutés par
-    l'enrichissement des classes reçoivent aussi leur 20. */
- var concordeGrades={};
- students.forEach(function(s){if(s.cls==='Terminale B')concordeGrades[s.id]={value:20,app:''}});
-
  return {
-  version:2,
+  version:4,
   prof:{name:'Mme Perrin',subjects:'Mathématiques',classes:'Terminale B, Terminale A, Première A, Première B, Seconde A, Seconde C',year:'2026-2027',school:'Lycée Jules Ferry',role:'Professeure principale de Terminale B'},
-  settings:{theme:'bleu',blueCss:true,notif:{absence:true,retard:true,note:true,devoir:true,echeance:true,message:true,sanction:true}},
+  settings:{theme:'bleu',blueCss:true,noFakeStudents:true,notif:{absence:true,retard:true,note:true,devoir:true,echeance:true,message:true,sanction:true}},
   edt:JSON.parse(JSON.stringify(EDT)),
-  students:students,
-  evaluations:[{id:'eval-concorde',title:'Note de concorde',subject:'Mathématiques',cls:'Terminale B',date:TODAY,coef:1,competenceIds:[],published:true,locked:false,grades:concordeGrades,kind:'Contrôle',trimestre:'Trimestre 1',onlyIds:null}],
+  students:[],
+  evaluations:[],
   absences:[],
   sanctions:[],
   devoirs:[],
@@ -765,20 +742,51 @@ function seedDB(){
   annonces:null
  };
 }
-/* ---------- Persistance locale + sauvegarde en ligne Supabase ----------
-   L'état complet (DB) est gardé dans le navigateur comme avant, et
-   synchronisé en ligne dans public.pronote_data (une seule ligne
-   name='etat' par utilisateur anonyme, RLS : chacun ne voit que sa
-   ligne). Au démarrage, la version la plus récente gagne entre le
-   local et le en-ligne (horodatage DB._updatedAt) ; hors ligne ou si
-   Supabase est injoignable, l'app continue en local et réessaie
-   toute seule. La clé ci-dessous est la clé "publishable" (anon),
-   publique par conception : la sécurité vient des politiques RLS. */
+/* ---------- Synchronisation partagée en temps réel (Supabase) ----------
+   Un seul état commun pour tout le lycée Jules Ferry : la ligne
+   id='jules-ferry' de public.pronote_shared contient tout le DB
+   (colle, cours, notes, absences, devoirs, messages, annonces,
+   comptes…). Chaque modification est envoyée tout de suite
+   (250 ms de regroupement), les autres appareils la reçoivent par
+   Supabase Realtime et, en filet de sécurité, par interrogation de
+   la version toutes les 4 secondes. L'écriture est conditionnée au
+   numéro de version lu (concurrence optimiste) : si quelqu'un a
+   écrit entre-temps, on fusionne à trois voies (base = dernier état
+   synchronisé, gardé sur l'appareil) au lieu d'écraser son travail.
+   Hors ligne, tout reste sur l'appareil et part au retour du réseau,
+   fusionné avec ce qui a pu changer pendant ce temps.
+   SQL à créer côté Supabase (une seule fois) :
+     create table public.pronote_shared (
+       id text primary key, data jsonb not null,
+       version bigint not null default 1,
+       updated_at timestamptz not null default now(),
+       updated_by text);
+     alter table public.pronote_shared enable row level security;
+     create policy "pronote_shared_select" on public.pronote_shared
+       for select to authenticated using (true);
+     create policy "pronote_shared_insert" on public.pronote_shared
+       for insert to authenticated with check (true);
+     create policy "pronote_shared_update" on public.pronote_shared
+       for update to authenticated using (true) with check (true);
+     alter publication supabase_realtime add table public.pronote_shared;
+   (Les connexions anonymes de l'app ont le rôle « authenticated ».)
+   Tant que cette table n'existe pas, l'app retombe sur l'ancienne
+   sauvegarde personnelle (pronote_data, une copie par navigateur),
+   l'indique dans la pastille de synchro, et revérifie toutes les
+   30 secondes : dès que la table apparaît, elle bascule toute seule
+   sur l'état partagé. La clé ci-dessous est la clé « publishable »
+   (anon), publique par conception : la sécurité vient des RLS. */
 var DB=null;
 var SUPABASE_URL='https://ycsnqxjwutilstetofvv.supabase.co';
 var SUPABASE_KEY='sb_publishable_3XimHPlm4F-ucz9qMatNjA_nwA9NhPU';
-var cloud={client:null,user:null,rowId:null,ready:false,connecting:false,
- saving:false,dirty:false,timer:null,retryTimer:null,lastSyncedAt:0,status:'local'};
+var SHARED_ROW_ID='jules-ferry';
+var SYNC_BASE_KEY=LS_KEY+'-syncbase';
+var cloud={client:null,user:null,mode:null,ready:false,connecting:false,
+ saving:false,dirty:false,timer:null,retryTimer:null,pollTimer:null,
+ recheckTimer:null,pendingTimer:null,lastSyncedAt:0,status:'local',
+ version:0,base:null,rowId:null,channel:null,realtimeOn:false,
+ pendingRemote:null,fetching:false,sharedMissing:false,conflictStreak:0,
+ clientId:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16)})};
 var syncStatusText='💾 Sauvegarde locale';
 function fmtClock(ts){
  var d=new Date(ts);
@@ -793,6 +801,165 @@ function setSyncStatus(state,text){
  var el3=$('syncStatusPortal');
  if(el3){el3.textContent=text;el3.className='syncpill '+state;}
 }
+function markSynced(){
+ cloud.lastSyncedAt=Date.now();
+ if(cloud.mode==='shared')
+  setSyncStatus('synced','🟢 À jour · synchro partagée · '+fmtClock(cloud.lastSyncedAt));
+ else
+  setSyncStatus('local','🟡 Sauvegarde personnelle · synchro partagée pas encore activée');
+}
+function cloneJSON(o){return o==null?o:JSON.parse(JSON.stringify(o))}
+function stableStr(v){
+ if(v===null||typeof v!=='object')return JSON.stringify(v);
+ if(Array.isArray(v))return '['+v.map(stableStr).join(',')+']';
+ return '{'+Object.keys(v).sort().map(function(k){
+  return JSON.stringify(k)+':'+stableStr(v[k]);
+ }).join(',')+'}';
+}
+function deepEq(a,b){return stableStr(a)===stableStr(b)}
+/* _updatedAt bouge à chaque sauvegarde locale : il ne doit pas faire
+   croire à une modification de contenu. */
+function eqData(a,b){
+ if(!a||!b)return a===b;
+ var x=Object.assign({},a),y=Object.assign({},b);
+ delete x._updatedAt;delete y._updatedAt;
+ return deepEq(x,y);
+}
+function isPlainObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
+function validDB(d){
+ return !!(d&&Array.isArray(d.students)&&Array.isArray(d.evaluations)&&Array.isArray(d.devoirs));
+}
+function normalizeDB(d){
+ var out=ensureSettings(ensureEdt(cloneJSON(d)));
+ if(Array.isArray(out.history)&&out.history.length>120)out.history.length=120;
+ return out;
+}
+/* ---------- Fusion à trois voies ----------
+   base = dernier état connu des deux côtés, local = cet appareil,
+   remote = état partagé reçu. Un côté inchangé laisse l'autre
+   gagner ; les objets fusionnent champ par champ (notes par élève,
+   suivi par élève…) ; les listes d'éléments identifiés (élèves,
+   sanctions/colles, absences, évaluations, devoirs, messages,
+   annonces, comptes…) fusionnent par identifiant : ajouts des deux
+   côtés conservés, suppression respectée sauf si l'autre côté a
+   modifié l'élément entre-temps. Conflit sur une même valeur
+   simple (même note, même salle…) : le dernier à avoir enregistré
+   gagne. */
+var mergeLocalWins=true;
+function itemKey(it){
+ if(!isPlainObj(it))return null;
+ if(it.id!=null&&it.id!=='')return 'id:'+it.id;
+ if(it.t&&it.s)return 'edt:'+it.t;/* créneau d'emploi du temps */
+ return null;
+}
+function mergeKeyedArrays(base,local,remote){
+ function index(arr){
+  var m={},order=[];
+  for(var i=0;i<arr.length;i++){
+   var k=itemKey(arr[i]);
+   if(!k||m[k])return null;
+   m[k]=arr[i];order.push(k);
+  }
+  return {m:m,order:order};
+ }
+ var B=index(base),L=index(local),R=index(remote);
+ if(!B||!L||!R)return null;
+ var merged={},keys={};
+ [B,L,R].forEach(function(x){x.order.forEach(function(k){keys[k]=1})});
+ Object.keys(keys).forEach(function(k){
+  var b=B.m[k],l=L.m[k],r=R.m[k];
+  if(l&&r)merged[k]=merge3(b,l,r);
+  else if(l){if(!b||!deepEq(l,b))merged[k]=cloneJSON(l);}
+  else if(r){if(!b||!deepEq(r,b))merged[k]=cloneJSON(r);}
+ });
+ var baseSurvivors=R.order.filter(function(k){return B.m[k]&&merged[k]});
+ L.order.forEach(function(k){
+  if(B.m[k]&&merged[k]&&baseSurvivors.indexOf(k)<0)baseSurvivors.push(k);
+ });
+ var remoteAdd=R.order.filter(function(k){return !B.m[k]&&merged[k]});
+ var localAdd=L.order.filter(function(k){return !B.m[k]&&merged[k]});
+ /* Listes « plus récent en premier » (historique, notifications,
+    sanctions…) : les ajouts vont devant. Listes chronologiques
+    (messages…) : les ajouts vont derrière. */
+ function prependStyle(order){
+  var firstBase=-1,firstAdd=-1;
+  order.forEach(function(k,i){
+   if(B.m[k]&&firstBase<0)firstBase=i;
+   if(!B.m[k]&&firstAdd<0)firstAdd=i;
+  });
+  return firstAdd>-1&&firstBase>-1&&firstAdd<firstBase;
+ }
+ var orderKeys=(prependStyle(L.order)||prependStyle(R.order))
+  ?localAdd.concat(remoteAdd,baseSurvivors)
+  :baseSurvivors.concat(remoteAdd,localAdd);
+ return orderKeys.map(function(k){return merged[k]});
+}
+function merge3(base,local,remote){
+ if(deepEq(local,remote))return cloneJSON(local);
+ if(deepEq(local,base))return cloneJSON(remote);
+ if(deepEq(remote,base))return cloneJSON(local);
+ if(isPlainObj(local)&&isPlainObj(remote)){
+  var b=isPlainObj(base)?base:{},out={},keys={};
+  [b,local,remote].forEach(function(o){
+   Object.keys(o).forEach(function(k){keys[k]=1});
+  });
+  Object.keys(keys).forEach(function(k){
+   if(k==='_updatedAt'){
+    out[k]=Math.max(Number(local[k])||0,Number(remote[k])||0,Number(b[k])||0);
+    return;
+   }
+   var inB=k in b,inL=k in local,inR=k in remote;
+   if(inL&&inR)out[k]=merge3(b[k],local[k],remote[k]);
+   else if(inL){if(!inB||!deepEq(local[k],b[k]))out[k]=cloneJSON(local[k]);}
+   else if(inR){if(!inB||!deepEq(remote[k],b[k]))out[k]=cloneJSON(remote[k]);}
+  });
+  return out;
+ }
+ if(Array.isArray(local)&&Array.isArray(remote)){
+  var ba=Array.isArray(base)?base:[];
+  var keyed=mergeKeyedArrays(ba,local,remote);
+  if(keyed)return keyed;
+  var allPrim=[ba,local,remote].every(function(a){
+   return a.every(function(x){return x===null||typeof x!=='object'});
+  });
+  if(allPrim){
+   var inBase={},inLocal={},inRemote={};
+   ba.forEach(function(x){inBase[stableStr(x)]=1});
+   local.forEach(function(x){inLocal[stableStr(x)]=1});
+   remote.forEach(function(x){inRemote[stableStr(x)]=1});
+   var outP=remote.filter(function(x){
+    var k=stableStr(x);return inLocal[k]||!inBase[k];
+   });
+   local.forEach(function(x){
+    var k=stableStr(x);
+    if(!inRemote[k]&&!inBase[k])outP.push(cloneJSON(x));
+   });
+   return outP;
+  }
+  if(ba.length===local.length&&ba.length===remote.length)
+   return local.map(function(_,i){return merge3(ba[i],local[i],remote[i])});
+ }
+ return cloneJSON(mergeLocalWins?local:remote);
+}
+/* ---------- Base de fusion gardée sur l'appareil ---------- */
+function loadSyncBase(){
+ try{
+  var raw=localStorage.getItem(SYNC_BASE_KEY);
+  if(!raw)return;
+  var parsed=JSON.parse(raw);
+  if(parsed&&validDB(parsed.data)&&Number(parsed.version)>0){
+   cloud.base=normalizeDB(parsed.data);
+   cloud.version=Number(parsed.version);
+  }
+ }catch(e){/* base illisible : on repartira de la graine */}
+}
+function storeSyncBase(){
+ try{
+  if(cloud.base&&cloud.version>0)
+   localStorage.setItem(SYNC_BASE_KEY,JSON.stringify({version:cloud.version,data:cloud.base}));
+ }catch(e){/* stockage plein/indisponible : la synchro continue sans */}
+}
+/* ---------- Sauvegarde locale + envoi immédiat ---------- */
 function saveDB(opts){
  opts=opts||{};
  if(DB&&!opts.keepTimestamp)DB._updatedAt=Date.now();
@@ -802,16 +969,269 @@ function saveDB(opts){
 function scheduleCloudSave(){
  cloud.dirty=true;
  if(!cloud.ready)return;/* l'envoi partira dès la connexion établie */
- setSyncStatus('syncing','☁️ Sauvegarde en ligne…');
+ setSyncStatus('syncing','☁️ Envoi de la modification…');
  clearTimeout(cloud.timer);
- cloud.timer=setTimeout(cloudSaveNow,1000);
+ cloud.timer=setTimeout(cloudSaveNow,250);
 }
 function cloudSaveNow(){
  if(!cloud.ready||!cloud.client){cloud.dirty=true;return Promise.resolve(false);}
  if(cloud.saving){cloud.dirty=true;return Promise.resolve(false);}
+ if(cloud.mode==='personal')return personalSaveNow();
+ return sharedSaveNow();
+}
+function sharedSaveNow(){
+ if(cloud.saving){cloud.dirty=true;return Promise.resolve(false);}
+ var snapshot=cloneJSON(DB);
+ if(cloud.base&&eqData(snapshot,cloud.base)){
+  cloud.dirty=false;markSynced();return Promise.resolve(true);
+ }
  cloud.saving=true;cloud.dirty=false;
- setSyncStatus('syncing','☁️ Sauvegarde en ligne…');
- var snapshot=JSON.parse(JSON.stringify(DB));
+ setSyncStatus('syncing','☁️ Envoi de la modification…');
+ var expected=cloud.version;
+ return cloud.client.from('pronote_shared')
+  .update({data:snapshot,version:expected+1,
+   updated_at:new Date().toISOString(),updated_by:cloud.clientId})
+  .eq('id',SHARED_ROW_ID).eq('version',expected)
+  .select('version')
+ .then(function(res){
+  cloud.saving=false;
+  if(res.error)throw res.error;
+  if(!res.data||!res.data.length){
+   /* Quelqu'un a écrit entre-temps (ou la ligne a disparu) :
+      on récupère, on fusionne, on renvoie le résultat fusionné.
+      Garde-fou anti-boucle si le serveur refuse l'écriture sans
+      erreur (politique RLS manquante, par exemple). */
+   cloud.dirty=true;
+   cloud.conflictStreak++;
+   if(cloud.conflictStreak>4){
+    setSyncStatus('error','⚠️ Synchro bloquée côté serveur · local OK (toucher pour réessayer)');
+    scheduleCloudRetry();
+    return false;
+   }
+   return fetchSharedAndApply().then(function(){
+    if(cloud.dirty&&!cloud.pendingRemote)return sharedSaveNow();
+    return true;
+   });
+  }
+  cloud.version=expected+1;cloud.conflictStreak=0;
+  cloud.base=snapshot;storeSyncBase();
+  if(cloud.dirty||!eqData(DB,cloud.base))return sharedSaveNow();
+  markSynced();
+  return true;
+ }).catch(function(err){
+  cloud.saving=false;cloud.dirty=true;
+  return handleCloudError(err);
+ });
+}
+function handleCloudError(err){
+ if(err&&isSharedMissingError(err)&&cloud.mode==='shared'){
+  /* La table partagée a disparu côté Supabase : repli personnel. */
+  cloud.sharedMissing=true;
+  return startPersonalMode().then(function(){return false});
+ }
+ if(navigator.onLine)
+  setSyncStatus('error','⚠️ Synchro indisponible · local OK (toucher pour réessayer)');
+ else
+  setSyncStatus('offline','⚠️ Hors ligne · envoi au retour du réseau');
+ scheduleCloudRetry();
+ return false;
+}
+function isSharedMissingError(err){
+ var code=String((err&&err.code)||'');
+ var msg=String((err&&err.message)||'');
+ return code==='PGRST205'||code==='42P01'
+  ||/pronote_shared/.test(msg)&&/(not find|does not exist|schema cache)/i.test(msg);
+}
+/* ---------- Réception : appliquer l'état partagé reçu ---------- */
+function userBusyEditing(){
+ var ov=$('overlay');
+ if(ov&&ov.classList.contains('on'))return true;
+ var a=document.activeElement;
+ if(a&&(a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable))return true;
+ if(a&&a.tagName==='INPUT'&&['checkbox','radio','button','submit','file'].indexOf(a.type)<0)return true;
+ return false;
+}
+function applyRemoteData(remoteRaw,remoteVersion,force){
+ var remote=normalizeDB(remoteRaw);
+ if(remoteVersion<=cloud.version&&cloud.base)return false;
+ if(!force&&userBusyEditing()){
+  /* Ne pas écraser une saisie en cours : on appliquera dès la
+     fermeture du formulaire / la fin de la frappe. */
+  cloud.pendingRemote={data:remote,version:remoteVersion};
+  setSyncStatus('syncing','🔄 Mise à jour reçue · appliquée dès la fin de ton édition');
+  schedulePendingApply();
+  return false;
+ }
+ cloud.pendingRemote=null;
+ var oldHistoryIds={};
+ (DB.history||[]).forEach(function(h){oldHistoryIds[h.id]=1});
+ var base=cloud.base||normalizeDB(seedDB());
+ mergeLocalWins=(Number(DB._updatedAt)||0)>=(Number(remote._updatedAt)||0);
+ var merged=normalizeDB(merge3(base,DB,remote));
+ merged._updatedAt=Math.max(Number(DB._updatedAt)||0,Number(remote._updatedAt)||0);
+ var changed=!eqData(DB,merged);
+ DB=merged;
+ cloud.base=remote;cloud.version=remoteVersion;storeSyncBase();
+ saveDB({keepTimestamp:true,skipSync:true});
+ if(changed){
+  var scrollY=window.scrollY||0;
+  applyTheme();renderAll();
+  window.scrollTo(0,scrollY);
+  var head=(remote.history||[])[0];
+  if(!document.hidden){
+   if(head&&head.text&&!oldHistoryIds[head.id])toast('🔄 '+head.text);
+   else toast('🔄 Mise à jour synchronisée');
+  }
+ }
+ if(!eqData(DB,cloud.base)){
+  /* La fusion contient des modifications locales pas encore
+     parties (ex. faites hors ligne) : on les envoie. */
+  cloud.dirty=true;
+  clearTimeout(cloud.timer);
+  cloud.timer=setTimeout(cloudSaveNow,250);
+ }else{
+  cloud.dirty=false;markSynced();
+ }
+ return true;
+}
+function schedulePendingApply(){
+ clearTimeout(cloud.pendingTimer);
+ cloud.pendingTimer=setTimeout(function(){
+  if(!cloud.pendingRemote)return;
+  if(userBusyEditing()){schedulePendingApply();return;}
+  var p=cloud.pendingRemote;cloud.pendingRemote=null;
+  /* On récupère la version la plus fraîche plutôt que celle mise
+     de côté, au cas où d'autres modifications sont arrivées. */
+  fetchSharedAndApply().then(function(ok){
+   if(!ok&&p.version>cloud.version)applyRemoteData(p.data,p.version,true);
+  });
+ },1200);
+}
+function fetchSharedAndApply(){
+ if(cloud.fetching||!cloud.client)return Promise.resolve(false);
+ cloud.fetching=true;
+ return cloud.client.from('pronote_shared')
+  .select('data,version,updated_at,updated_by')
+  .eq('id',SHARED_ROW_ID).maybeSingle()
+ .then(function(res){
+  cloud.fetching=false;
+  if(res.error)throw res.error;
+  var row=res.data;
+  if(!row){
+   /* Ligne disparue : on republie l'état local comme référence. */
+   cloud.version=0;cloud.base=null;cloud.dirty=true;
+   return insertSharedRow();
+  }
+  if(!validDB(row.data)){
+   /* Ligne présente mais illisible : on la réécrit proprement. */
+   cloud.version=Number(row.version)||0;cloud.base=null;cloud.dirty=true;
+   return sharedSaveNow();
+  }
+  if(Number(row.version)<cloud.version){
+   /* Le serveur est reparti en arrière (table recréée…) : l'état
+      local, plus complet, redevient la référence partagée. */
+   cloud.version=Number(row.version);
+   cloud.base=normalizeDB(row.data);
+   cloud.dirty=true;
+   return sharedSaveNow();
+  }
+  if(Number(row.version)>cloud.version)
+   return applyRemoteData(row.data,Number(row.version));
+  return true;
+ }).catch(function(err){
+  cloud.fetching=false;
+  handleCloudError(err);
+  return false;
+ });
+}
+function pollShared(){
+ if(!cloud.ready||cloud.mode!=='shared'||!cloud.client||document.hidden)return;
+ if(cloud.pendingRemote&&!userBusyEditing()){schedulePendingApply();return;}
+ cloud.client.from('pronote_shared')
+  .select('version,updated_by').eq('id',SHARED_ROW_ID).maybeSingle()
+ .then(function(res){
+  if(res.error){handleCloudError(res.error);return;}
+  var row=res.data;
+  if(!row){fetchSharedAndApply();return;}
+  if(Number(row.version)>cloud.version)fetchSharedAndApply();
+  else if(cloud.dirty&&!cloud.saving)cloudSaveNow();
+ }).catch(function(){/* réseau coupé : le prochain passage réessaiera */});
+}
+function subscribeRealtime(){
+ if(cloud.channel||!cloud.client||!cloud.client.channel)return;
+ try{
+  cloud.channel=cloud.client.channel('pronote-shared-sync')
+   .on('postgres_changes',
+    {event:'*',schema:'public',table:'pronote_shared',filter:'id=eq.'+SHARED_ROW_ID},
+    function(payload){
+     var row=payload&&payload.new;
+     if(row&&row.updated_by===cloud.clientId)return;/* notre propre envoi */
+     if(row&&Number(row.version)>0&&Number(row.version)<=cloud.version)return;
+     fetchSharedAndApply();
+    })
+   .subscribe(function(status){
+    cloud.realtimeOn=(status==='SUBSCRIBED');
+    /* Si le temps réel n'est pas activé côté Supabase, l'interrogation
+       toutes les 4 secondes prend le relais : rien à faire. */
+   });
+ }catch(e){cloud.channel=null;}
+}
+function startSharedLoops(){
+ clearInterval(cloud.pollTimer);
+ cloud.pollTimer=setInterval(pollShared,4000);
+ subscribeRealtime();
+}
+function insertSharedRow(){
+ var snapshot=cloneJSON(DB);
+ if(!snapshot._updatedAt)snapshot._updatedAt=Date.now();
+ return cloud.client.from('pronote_shared')
+  .insert({id:SHARED_ROW_ID,data:snapshot,version:1,
+   updated_at:new Date().toISOString(),updated_by:cloud.clientId})
+  .select('version')
+ .then(function(res){
+  if(res.error){
+   if(String(res.error.code)==='23505'){
+    /* Un autre appareil vient de créer la ligne : on fusionne. */
+    return fetchSharedAndApply();
+   }
+   throw res.error;
+  }
+  DB._updatedAt=snapshot._updatedAt;
+  cloud.version=1;cloud.base=snapshot;storeSyncBase();
+  cloud.dirty=false;markSynced();
+  toast('🟢 Synchro partagée activée : tout le monde voit la même chose');
+  return true;
+ }).catch(function(err){
+  cloud.dirty=true;
+  return handleCloudError(err);
+ });
+}
+function startSharedMode(row){
+ cloud.mode='shared';cloud.ready=true;cloud.connecting=false;
+ cloud.sharedMissing=false;
+ clearTimeout(cloud.recheckTimer);
+ loadSyncBase();
+ startSharedLoops();
+ if(row&&validDB(row.data)){
+  if(Number(row.version)>cloud.version||!cloud.base){
+   applyRemoteData(row.data,Number(row.version),true);
+  }else if(cloud.dirty||!eqData(DB,cloud.base)){
+   cloud.dirty=true;cloudSaveNow();
+  }else markSynced();
+  return Promise.resolve(true);
+ }
+ /* Première utilisation : cet appareil publie l'état de référence. */
+ return insertSharedRow();
+}
+/* ---------- Repli : ancienne sauvegarde personnelle ----------
+   Utilisée uniquement tant que la table pronote_shared n'existe
+   pas côté Supabase. Chacun garde alors sa copie (pronote_data),
+   et l'app revérifie toutes les 30 secondes si la table partagée
+   est apparue pour basculer dessus toute seule. */
+function personalSaveNow(){
+ cloud.saving=true;cloud.dirty=false;
+ setSyncStatus('syncing','☁️ Sauvegarde personnelle…');
+ var snapshot=cloneJSON(DB);
  var ts=Number(snapshot._updatedAt)||Date.now();
  var payload={name:'etat',data:snapshot,updated_at:new Date(ts).toISOString()};
  var query=cloud.rowId
@@ -821,32 +1241,90 @@ function cloudSaveNow(){
   if(res.error)throw res.error;
   cloud.saving=false;
   if(!res.data||!res.data.length){
-   /* Ligne supprimée côté serveur : on la recrée. */
-   cloud.rowId=null;cloud.dirty=true;return cloudSaveNow();
+   cloud.rowId=null;cloud.dirty=true;return personalSaveNow();
   }
   cloud.rowId=res.data[0].id;
-  cloud.lastSyncedAt=Date.now();
-  if(cloud.dirty||(Number(DB._updatedAt)||0)>ts)return cloudSaveNow();
-  setSyncStatus('synced','☁️ Sauvegardé en ligne · '+fmtClock(cloud.lastSyncedAt));
+  if(cloud.dirty||(Number(DB._updatedAt)||0)>ts)return personalSaveNow();
+  markSynced();
   return true;
- }).catch(function(){
+ }).catch(function(err){
   cloud.saving=false;cloud.dirty=true;
-  if(navigator.onLine)setSyncStatus('error','⚠️ Sauvegarde en ligne indisponible · local OK (toucher pour réessayer)');
-  else setSyncStatus('offline','⚠️ Hors ligne · sauvegardé sur l’appareil');
-  scheduleCloudRetry();
-  return false;
+  return handleCloudError(err);
  });
 }
+function startPersonalMode(){
+ cloud.mode='personal';cloud.ready=true;cloud.connecting=false;
+ scheduleSharedRecheck();
+ return cloud.client.from('pronote_data')
+  .select('id,data,updated_at').eq('name','etat')
+  .order('updated_at',{ascending:false}).limit(1).maybeSingle()
+ .then(function(res){
+  if(res.error)throw res.error;
+  var row=res.data;
+  if(row&&validDB(row.data)){
+   cloud.rowId=row.id;
+   var cloudTs=Number(row.data._updatedAt)||Date.parse(row.updated_at)||0;
+   var localTs=Number(DB._updatedAt)||0;
+   if(cloudTs>localTs){
+    DB=normalizeDB(row.data);
+    DB._updatedAt=cloudTs;
+    saveDB({keepTimestamp:true,skipSync:true});
+    cloud.dirty=false;markSynced();
+    applyTheme();renderAll();
+    toast('Données récupérées depuis ta sauvegarde personnelle ☁️');
+    return true;
+   }
+   if(localTs>cloudTs){cloud.dirty=true;return personalSaveNow();}
+   cloud.dirty=false;markSynced();
+   return true;
+  }
+  if(!DB._updatedAt){
+   DB._updatedAt=Date.now();
+   saveDB({keepTimestamp:true,skipSync:true});
+  }
+  cloud.dirty=true;
+  return personalSaveNow();
+ }).catch(function(err){
+  cloud.ready=false;
+  return handleCloudError(err);
+ });
+}
+function scheduleSharedRecheck(){
+ clearTimeout(cloud.recheckTimer);
+ cloud.recheckTimer=setTimeout(function(){
+  if(cloud.mode!=='personal'||!cloud.client)return;
+  cloud.client.from('pronote_shared')
+   .select('data,version').eq('id',SHARED_ROW_ID).maybeSingle()
+  .then(function(res){
+   if(res.error){
+    if(isSharedMissingError(res.error))scheduleSharedRecheck();
+    else scheduleSharedRecheck();
+    return;
+   }
+   /* La table partagée existe maintenant : on bascule. */
+   cloud.ready=false;
+   startSharedMode(res.data);
+  }).catch(function(){scheduleSharedRecheck();});
+ },30000);
+}
+/* ---------- Connexion ---------- */
 function scheduleCloudRetry(){
  clearTimeout(cloud.retryTimer);
  cloud.retryTimer=setTimeout(function(){
   if(!cloud.ready)initCloudSync();
   else if(cloud.dirty)cloudSaveNow();
- },20000);
+  else pollShared();
+ },15000);
 }
 function retryCloudSync(){
- if(!cloud.ready)initCloudSync();
- else{cloud.dirty=true;cloudSaveNow();}
+ if(!cloud.ready){initCloudSync();return;}
+ if(cloud.mode==='shared'){
+  fetchSharedAndApply().then(function(){
+   cloud.dirty=true;cloudSaveNow();
+  });
+ }else{
+  cloud.dirty=true;cloudSaveNow();
+ }
 }
 function loadSupabaseLib(){
  return new Promise(function(resolve,reject){
@@ -874,13 +1352,17 @@ function cloudAuthStorage(){
 }
 function initCloudSync(){
  if(cloud.connecting)return;
- if(cloud.ready){if(cloud.dirty)cloudSaveNow();return;}
+ if(cloud.ready){
+  if(cloud.dirty)cloudSaveNow();
+  else pollShared();
+  return;
+ }
  if(!navigator.onLine){
-  setSyncStatus('offline','⚠️ Hors ligne · sauvegardé sur l’appareil');
+  setSyncStatus('offline','⚠️ Hors ligne · envoi au retour du réseau');
   scheduleCloudRetry();return;
  }
  cloud.connecting=true;
- setSyncStatus('connecting','☁️ Connexion à la sauvegarde en ligne…');
+ setSyncStatus('connecting','☁️ Connexion à la synchro partagée…');
  loadSupabaseLib().then(function(){
   if(!cloud.client)cloud.client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storage:cloudAuthStorage()}
@@ -895,56 +1377,37 @@ function initCloudSync(){
   });
  }).then(function(session){
   cloud.user=session.user;
-  return cloud.client.from('pronote_data')
-   .select('id,data,updated_at').eq('name','etat')
-   .order('updated_at',{ascending:false}).limit(1).maybeSingle();
+  return cloud.client.from('pronote_shared')
+   .select('data,version,updated_at,updated_by')
+   .eq('id',SHARED_ROW_ID).maybeSingle();
  }).then(function(res){
-  if(res.error)throw res.error;
-  cloud.ready=true;cloud.connecting=false;
-  var row=res.data;
-  if(row&&row.data&&Array.isArray(row.data.students)
-   &&Array.isArray(row.data.evaluations)&&Array.isArray(row.data.devoirs)){
-   cloud.rowId=row.id;
-   var cloudTs=Number(row.data._updatedAt)||Date.parse(row.updated_at)||0;
-   var localTs=Number(DB._updatedAt)||0;
-   if(cloudTs>localTs){
-    /* La copie en ligne est plus récente : on la reprend. */
-    DB=ensureSettings(ensureEdt(JSON.parse(JSON.stringify(row.data))));
-    DB._updatedAt=cloudTs;
-    saveDB({keepTimestamp:true,skipSync:true});
-    cloud.dirty=false;cloud.lastSyncedAt=Date.now();
-    applyTheme();renderAll();
-    setSyncStatus('synced','☁️ Données récupérées en ligne · '+fmtClock(cloud.lastSyncedAt));
-    toast('Données récupérées depuis la sauvegarde en ligne ☁️');
-    return;
+  if(res.error){
+   if(isSharedMissingError(res.error)){
+    cloud.sharedMissing=true;
+    return startPersonalMode();
    }
-   if(localTs>cloudTs){cloud.dirty=true;cloudSaveNow();return;}
-   cloud.dirty=false;cloud.lastSyncedAt=Date.now();
-   setSyncStatus('synced','☁️ Sauvegardé en ligne · '+fmtClock(cloud.lastSyncedAt));
-   return;
+   throw res.error;
   }
-  /* Aucune ligne en ligne pour l'instant : premier envoi de l'état local. */
-  if(!DB._updatedAt){
-   DB._updatedAt=Date.now();
-   saveDB({keepTimestamp:true,skipSync:true});
-  }
-  cloud.dirty=true;cloudSaveNow();
- }).catch(function(){
+  return startSharedMode(res.data);
+ }).catch(function(err){
   cloud.connecting=false;cloud.ready=false;
-  if(navigator.onLine)setSyncStatus('error','⚠️ Sauvegarde en ligne indisponible · local OK (toucher pour réessayer)');
-  else setSyncStatus('offline','⚠️ Hors ligne · sauvegardé sur l’appareil');
-  scheduleCloudRetry();
+  handleCloudError(err);
  });
 }
 window.addEventListener('online',function(){
  if(!cloud.ready)initCloudSync();
- else if(cloud.dirty)cloudSaveNow();
+ else{pollShared();if(cloud.dirty)cloudSaveNow();}
 });
 window.addEventListener('offline',function(){
- setSyncStatus('offline','⚠️ Hors ligne · sauvegardé sur l’appareil');
+ setSyncStatus('offline','⚠️ Hors ligne · envoi au retour du réseau');
 });
+window.addEventListener('focus',function(){pollShared();});
 document.addEventListener('visibilitychange',function(){
- if(document.visibilityState==='hidden'&&cloud.ready&&cloud.dirty)cloudSaveNow();
+ if(document.visibilityState==='hidden'){
+  if(cloud.ready&&cloud.dirty)cloudSaveNow();
+ }else{
+  pollShared();
+ }
 });
 function ensureEdt(db){
  if(!db||!Array.isArray(db.edt)||db.edt.length!==5||db.edt.some(function(d){return !Array.isArray(d)}))
@@ -1082,26 +1545,18 @@ function sanitizeRecords(db){
  });
  return db;
 }
-/* ---------- Classes réalistes (migration unique, sans perte) ----------
-   Complète chaque classe jusqu'à 24-32 élèves avec des noms variés,
-   délégués, redoublants, groupes TP, options, LV2 et régimes
-   (demi-pension / externe / interne), et ajoute les permanences à
-   l'emploi du temps du prof. Ne touche à aucune donnée déjà saisie
-   (notes, sanctions, absences, devoirs, messages…) : les élèves
-   existants sont conservés tels quels, juste enrichis. Le drapeau
-   classesRealistesV3 évite de ré-ajouter des élèves supprimés ensuite. */
-var FIRST_NAMES=['Camille','Enzo','Manon','Hugo','Louna','Théo','Chloé','Louis','Jade','Raphaël','Léa','Maël','Inès','Nathan','Zoé','Ethan','Mia','Jules','Anna','Lucas','Emma','Adam','Rose','Noah','Lina','Timéo','Aya','Ibrahim','Sofia','Yanis','Fatou','Karim','Nour','Mehdi','Lilia','Amine','Sarah','Omar','Yasmine','Bilal','Eva','Gabriel','Alice','Arthur','Louise','Paul','Margaux','Antoine','Clara','Maxime','Élise','Hugo','Nina','Tom','Léonie','Sacha','Romane','Valentin','Agathe','Baptiste','Célia','Mathis','Océane','Quentin','Amandine','Florian','Émilie','Kevin','Laura','Dylan','Mélissa','Bryan','Jessica','Jordan','Océane','Enzo','Lola','Nolan','Mila','Aaron','Léna','Gabin','Iris','Marius','Adèle','Côme','Suzanne','Éliott','Victoire'];
-var LAST_NAMES=['Martin','Bernard','Dubois','Thomas','Robert','Richard','Petit','Durand','Leroy','Moreau','Simon','Laurent','Lefebvre','Michel','Garcia','David','Bertrand','Roux','Vincent','Fournier','Morel','Girard','André','Lefèvre','Mercier','Dupont','Lambert','Bonnet','François','Martinez','Legrand','Garnier','Faure','Rousseau','Blanc','Guérin','Muller','Henry','Roussel','Nicolas','Perrin','Morin','Mathieu','Clément','Gauthier','Dumont','Lopez','Fontaine','Chevalier','Robin','Masson','Sanchez','Gérard','Nguyen','Boyer','Denis','Lemaire','Duval','Joly','Gautier','Roger','Roche','Roy','Noël','Meyer','Lucas','Meunier','Jean','Perez','Marchand','Dufour','Blanchard','Marie','Barbier','Brun','Dumas','Brunet','Schmitt','Leroux','Colin','Fernandez','Renard','Arnaud','Rolland','Caron','Aubert','Giraud','Leclerc','Vidal','Cousin','Picard','Roger','Fabre','Fleury','Lacroix','Charpentier','Menard','Maillard','Baron','Bertin','Bouvier','Étienne','Hamon','Carpentier','Rey','Adam','Poulain','Lecomte','Delaunay','Benali','Haddad','Diallo','Traoré','Kane','Ben Amar','El Amrani','Kowalski','Nowak','Silva','Costa','Ferreira','Rossi','Russo','Greco','Marino','Moretti','Conti','Fitzgerald'];
-var OPTIONS_BY_LEVEL={
- 'Terminale':['Maths expertes','Maths complémentaires','Latin','Théâtre','Arts plastiques','Sport','NSI','HGGSP','SES','SVT','Physique-chimie','Droit et grands enjeux'],
- 'Première':['Latin','Théâtre','Arts plastiques','Sport','Musique','NSI','HGGSP','SES','SVT','Physique-chimie','Cinéma'],
- 'Seconde':['Latin','Cinéma','Théâtre','Arts plastiques','Sport','Musique','Sciences de laboratoire','Création et innovation technologiques']
-};
+/* ---------- Classes sans élèves factices ----------
+   Les élèves pré-remplis des anciennes versions (graine + classes
+   « réalistes » générées) sont supprimés, avec leurs notes, absences,
+   sanctions, suivi de devoirs, compétences, appréciations et fils de
+   messages. Un élève est conservé s'il vient d'un compte réellement
+   créé : marque compteCree (posée à la création par l'admin), ou, pour
+   les comptes créés avant cette version, trace « Élève ajouté » dans
+   l'historique, PIN personnalisé ou identifiant personnalisé — il est
+   alors marqué compteCree. La purge tourne à chaque chargement /
+   réception synchronisée / import : un élève factice ne peut pas
+   réapparaître depuis un ancien appareil ou un vieux JSON. */
 var LV2_LIST=['Espagnol','Allemand','Italien','Chinois'];
-var REGIMES=['Demi-pensionnaire','Demi-pensionnaire','Demi-pensionnaire','Demi-pensionnaire','Demi-pensionnaire','Demi-pensionnaire','Externe','Externe','Externe','Interne'];
-var AVATAR_COLORS=['#fbbf24','#93c5fd','#f9a8d4','#86efac','#c4b5fd','#fdba74','#67e8f9','#fca5a5','#a7f3d0','#fcd34d','#a5b4fc','#6ee7b7'];
-function levelOf(cls){return cls.split(' ')[0]}
-function baseBirthYear(cls){return cls.indexOf('Terminale')===0?2008:(cls.indexOf('Première')===0?2009:2010)}
 function studentInfoLine(s){
  var parts=[s.regime||'Demi-pensionnaire'];
  if(s.lv2)parts.push('LV2 '+s.lv2.toLowerCase());
@@ -1124,8 +1579,63 @@ function enrichStudent(s,idxInClass){
  s.info=studentInfoLine(s);
  return s;
 }
+function purgeFakeStudents(db){
+ if(!db.settings)db.settings={};
+ db.settings.noFakeStudents=true;
+ var addedNames={};
+ (db.history||[]).forEach(function(h){
+  var m=/^Élève ajouté : (.+) \(/.exec(String((h&&h.text)||''));
+  if(m)addedNames[m[1]]=1;
+ });
+ var keep=[],removedIds={},removedNames=[];
+ (db.students||[]).forEach(function(s){
+  var standardIdent='ELV-2026-'+String(s.id).padStart(3,'0');
+  var created=!!s.compteCree||!!addedNames[s.first+' '+s.last]
+   ||(s.pin&&String(s.pin)!=='0000')
+   ||(s.ident&&s.ident!==standardIdent);
+  if(created){s.compteCree=true;keep.push(s);}
+  else{removedIds[String(s.id)]=1;removedNames.push(s.first+' '+s.last);}
+ });
+ if(!removedNames.length)return db;
+ db.students=keep;
+ function notRemoved(x){return !removedIds[String(x&&x.studentId)]}
+ db.absences=(db.absences||[]).filter(notRemoved);
+ db.sanctions=(db.sanctions||[]).filter(notRemoved);
+ db.compEvals=(db.compEvals||[]).filter(notRemoved);
+ db.appreciations=(db.appreciations||[]).filter(notRemoved);
+ db.evaluations=(db.evaluations||[]).filter(function(ev){return ev.id!=='eval-concorde'});
+ db.evaluations.forEach(function(ev){
+  if(ev.grades)Object.keys(ev.grades).forEach(function(k){if(removedIds[String(k)])delete ev.grades[k]});
+  if(Array.isArray(ev.onlyIds))ev.onlyIds=ev.onlyIds.filter(function(id){return !removedIds[String(id)]});
+ });
+ (db.devoirs||[]).forEach(function(d){
+  if(d.suivi)Object.keys(d.suivi).forEach(function(k){if(removedIds[String(k)])delete d.suivi[k]});
+ });
+ db.threads=(db.threads||[]).filter(function(t){return !(t.studentId&&removedIds[String(t.studentId)])});
+ db.notifications=(db.notifications||[]).filter(function(n){
+  return !removedNames.some(function(name){return String(n.text||'').indexOf(name)>-1});
+ });
+ return db;
+}
+/* Identifiant stable pour chaque message (les anciens n'en avaient
+   pas) : la fusion synchronisée peut ainsi conserver les messages
+   envoyés en même temps des deux côtés. */
+function assignMsgIds(db){
+ (db.threads||[]).forEach(function(t){
+  var seen={};
+  (t.msgs||[]).forEach(function(m){
+   if(m.id)return;
+   var key=[t.id,m.author||'',m.text||'',m.time||''].join('|');
+   var occ=seen[key]||0;seen[key]=occ+1;
+   var hash=5381,str=key+'|'+occ;
+   for(var i=0;i<str.length;i++)hash=((hash<<5)+hash+str.charCodeAt(i))>>>0;
+   m.id='msg-'+hash.toString(36);
+  });
+ });
+}
 function ensureRealisticClasses(db){
  if(!db.settings)db.settings={theme:'bleu',notif:{}};
+ purgeFakeStudents(db);
  /* Anciennes évaluations : trimestre 1 par défaut. */
  (db.evaluations||[]).forEach(function(ev){
   if(TRIMESTRES.indexOf(ev.trimestre)<0)ev.trimestre='Trimestre 1';
@@ -1133,58 +1643,25 @@ function ensureRealisticClasses(db){
   if(!Array.isArray(ev.onlyIds))ev.onlyIds=null;
  });
  (db.threads||[]).forEach(function(t){(t.msgs||[]).forEach(function(m){if(m.me&&m.read==null)m.read=true})});
- if(db.settings.classesRealistesV3){
-  CLASSES.forEach(function(c){db.students.filter(function(s){return s.cls===c}).forEach(enrichStudent)});
-  return db;
+ assignMsgIds(db);
+ CLASSES.forEach(function(c){
+  db.students.filter(function(s){return s.cls===c}).forEach(enrichStudent);
+ });
+ if(!db.settings.classesRealistesV3){
+  /* Permanences / aide aux devoirs dans l'emploi du temps du prof. */
+  var permanences=[
+   [0,{t:'16h40',e:'17h35',s:'Permanence / aide aux devoirs',cls:'—',r:'Salle de permanence',c:'#d97706'}],
+   [1,{t:'15h40',e:'16h35',s:'Permanence',cls:'—',r:'Salle de permanence',c:'#d97706'}],
+   [2,{t:'11h05',e:'12h00',s:'Permanence',cls:'—',r:'Salle de permanence',c:'#d97706'}],
+   [4,{t:'13h30',e:'14h25',s:'Permanence / surveillance',cls:'—',r:'Vie scolaire',c:'#d97706'}]
+  ];
+  if(Array.isArray(db.edt))permanences.forEach(function(p){
+   var day=db.edt[p[0]];if(!Array.isArray(day))return;
+   if(!day.some(function(c){return c.t===p[1].t&&/Permanence/.test(c.s)}))day.push(JSON.parse(JSON.stringify(p[1])));
+  });
+  db.settings.classesRealistesV3=true;
  }
- var usedNames={};db.students.forEach(function(s){usedNames[(s.first+' '+s.last).toLowerCase()]=1});
- var nextId=db.students.reduce(function(m,s){return Math.max(m,Number(s.id)||0)},0)+1;
- CLASSES.forEach(function(c,ci){
-  var list=db.students.filter(function(s){return s.cls===c});
-  list.forEach(enrichStudent);
-  var target=CLASS_TARGETS[c]||28,added=0,guard=0;
-  while(list.length<target&&guard++<600){
-   var k=ci*37+list.length*13+guard*7;
-   var first=FIRST_NAMES[k%FIRST_NAMES.length];
-   var last=LAST_NAMES[(k*3+ci*11)%LAST_NAMES.length];
-   if(usedNames[(first+' '+last).toLowerCase()])continue;
-   usedNames[(first+' '+last).toLowerCase()]=1;
-   var redoublant=added<2;
-   var year=baseBirthYear(c)-(redoublant?1:0);
-   var month=String((k%12)+1).padStart(2,'0'),day=String((k%27)+1).padStart(2,'0');
-   var opts=OPTIONS_BY_LEVEL[levelOf(c)]||OPTIONS_BY_LEVEL['Seconde'];
-   var st={id:nextId,first:first,last:last,cls:c,color:AVATAR_COLORS[nextId%AVATAR_COLORS.length],
-    dob:year+'-'+month+'-'+day,ident:'ELV-2026-'+String(nextId).padStart(3,'0'),
-    regime:REGIMES[nextId%REGIMES.length],lv2:LV2_LIST[nextId%LV2_LIST.length],
-    option:opts[nextId%opts.length],groupe:(list.length%2===0)?'A':'B',
-    delegue:false,redoublant:redoublant,extra:''};
-   st.info=studentInfoLine(st);
-   nextId++;added++;list.push(st);db.students.push(st);
-   /* Note de concorde : chaque élève de Terminale B ajouté ici
-      démarre aussi à 20/20 (si l'évaluation existe toujours). */
-   if(c==='Terminale B')(db.evaluations||[]).forEach(function(ev){
-    if(ev.id==='eval-concorde'){if(!ev.grades)ev.grades={};if(!ev.grades[st.id])ev.grades[st.id]={value:20,app:''}}
-   });
-  }
-  /* Deux délégués par classe. */
-  var delegues=list.filter(function(s){return s.delegue});
-  for(var i=0;delegues.length<2&&i<list.length;i++){
-   if(!list[i].delegue&&!list[i].redoublant){list[i].delegue=true;list[i].info=studentInfoLine(list[i]);delegues.push(list[i]);}
-  }
- });
- /* Permanences / aide aux devoirs dans l'emploi du temps du prof. */
- var permanences=[
-  [0,{t:'16h40',e:'17h35',s:'Permanence / aide aux devoirs',cls:'—',r:'Salle de permanence',c:'#d97706'}],
-  [1,{t:'15h40',e:'16h35',s:'Permanence',cls:'—',r:'Salle de permanence',c:'#d97706'}],
-  [2,{t:'11h05',e:'12h00',s:'Permanence',cls:'—',r:'Salle de permanence',c:'#d97706'}],
-  [4,{t:'13h30',e:'14h25',s:'Permanence / surveillance',cls:'—',r:'Vie scolaire',c:'#d97706'}]
- ];
- if(Array.isArray(db.edt))permanences.forEach(function(p){
-  var day=db.edt[p[0]];if(!Array.isArray(day))return;
-  if(!day.some(function(c){return c.t===p[1].t&&/Permanence/.test(c.s)}))day.push(JSON.parse(JSON.stringify(p[1])));
- });
- db.settings.classesRealistesV3=true;
- db.version=3;
+ db.version=4;
  return db;
 }
 function defaultAccounts(db){
@@ -1243,10 +1720,8 @@ function loadDB(){
  return ensureSettings(ensureEdt(seedDB()));
 }
 DB=loadDB();
-/* Sauvegarde locale d'avant la synchro en ligne (sans horodatage) :
-   elle fait foi au premier envoi, pour ne jamais l'écraser avec une
-   copie en ligne plus ancienne. Une base fraîche, elle, laisse la
-   copie en ligne gagner si elle existe. */
+/* Sauvegarde locale d'avant la synchro (sans horodatage) : on lui en
+   donne un pour la fusion avec l'état partagé au premier contact. */
 if(LOCAL_HAD_SAVE&&!DB._updatedAt)DB._updatedAt=Date.now();
 saveDB({keepTimestamp:true,skipSync:true});
 function logHistory(text){DB.history.unshift({id:uid(),date:TODAY,text:text});if(DB.history.length>120)DB.history.length=120}
@@ -1283,6 +1758,24 @@ function fullName(s){return s?s.first+' '+s.last:'Élève supprimé'}
 function initials(s){return s?esc(((s.first||'?')[0]+(s.last||'?')[0]).toUpperCase()):'?'}
 function safeColor(c){return /^#[0-9a-fA-F]{3,8}$/.test(String(c||''))?c:'#cbd5e1'}
 function classStudents(cls){return DB.students.filter(function(s){return s.cls===cls})}
+function sortedStudents(list){
+ return list.slice().sort(function(a,b){
+  var ca=CLASSES.indexOf(a.cls),cb=CLASSES.indexOf(b.cls);
+  if(ca!==cb)return ca-cb;
+  return (a.last+' '+a.first).localeCompare(b.last+' '+b.first,'fr');
+ });
+}
+function noStudentYetHTML(){
+ return '<div class="card"><div class="empty">🧑‍🎓 Aucun élève pour le moment.<br>'
+  +'Les élèves n’existent que si l’administration a créé leur compte : '
+  +'chaque compte créé apparaît aussitôt ici, dans sa classe, à l’appel, '
+  +'dans les notes et les bulletins.</div></div>';
+}
+function requireStudent(){
+ if(DB.students.length)return true;
+ toast('Aucun élève : l’admin doit d’abord créer un compte élève 🧑‍🎓');
+ return false;
+}
 function subjectByName(name){return SUBJECTS.find(function(s){return s.name===name})||{name:name,prof:'—',coef:1,color:'#66766e'}}
 function evalGrades(ev){return Object.keys(ev.grades).map(function(k){return {studentId:k,value:ev.grades[k].value,app:ev.grades[k].app}}).filter(function(g){return g.value!=null&&!isNaN(g.value)})}
 function evalAvg(ev){var g=evalGrades(ev);return g.length?g.reduce(function(a,x){return a+x.value},0)/g.length:null}
@@ -1367,10 +1860,9 @@ function renderHome(){
  var upcoming=DB.events.filter(function(e){return e.date>=TODAY}).sort(function(a,b){return a.date<b.date?-1:1}).slice(0,4);
  var dueSoon=DB.devoirs.filter(function(d){var n=daysBetween(TODAY,d.due);return n>=0&&n<=4}).sort(function(a,b){return a.due<b.due?-1:1});
  var nextCourse=(DB.edt[0]&&(DB.edt[0][2]||DB.edt[0][0]))||{s:'—',cls:'',t:'',e:'',r:'',note:''};
- var concorde=DB.evaluations.find(function(e){return e.id==='eval-concorde'});
  $('view-home').innerHTML=
-  '<h2>Bonjour '+esc(DB.prof.name)+' 👋</h2><p class="sub">Lundi 14 décembre 2026 · Semaine B · '+DB.students.length+' élèves dans vos '+CLASSES.length+' classes.</p>'
-  +'<div class="hero"><div class="bigavg"><small>Moyenne de Terminale B</small><div class="num">'+fmt(classAvg('Terminale B'))+'<span>/20</span></div><p>Trimestre 1 · '+classStudents('Terminale B').length+' élèves · '+(concorde?'note de concorde à '+fmt(evalAvg(concorde))+'/20 de moyenne pour la classe, à faire évoluer selon le comportement, l’assiduité et le travail.':'à toi de saisir tes évaluations.')+'</p></div>'
+  '<h2>Bonjour '+esc(DB.prof.name)+' 👋</h2><p class="sub">Lundi 14 décembre 2026 · Semaine B · '+(DB.students.length?DB.students.length+' élèves dans vos '+CLASSES.length+' classes.':'aucun élève pour le moment — les comptes élèves sont créés par l’administration.')+'</p>'
+  +'<div class="hero"><div class="bigavg"><small>Moyenne de Terminale B</small><div class="num">'+fmt(classAvg('Terminale B'))+'<span>/20</span></div><p>Trimestre 1 · '+classStudents('Terminale B').length+' élèves · '+(classStudents('Terminale B').length?'moyenne calculée depuis les notes publiées.':'aucun élève dans cette classe pour le moment : les comptes élèves sont créés par l’administration.')+'</p></div>'
   +'<div class="next"><small>Prochain cours</small><b>'+esc(nextCourse.s)+' · '+esc(nextCourse.cls)+'</b><p>'+esc(nextCourse.t)+' – '+esc(nextCourse.e)+'<br>'+esc(nextCourse.r)+(nextCourse.note?'<br><strong style="color:var(--red)">'+esc(nextCourse.note)+'</strong>':'')+(nextCourse.status==='annule'?'<br><strong style="color:var(--red)">❌ Cours annulé</strong>':nextCourse.status==='termine'?'<br><strong style="color:var(--green)">✅ Cours terminé</strong>':'')+'</p></div></div>'
   +'<div class="alerts">'
   +'<button class="stat red" onclick="go(\'sanctions\')"><b>'+absToday+'</b><span>absent(s) aujourd’hui</span></button>'
@@ -1442,7 +1934,8 @@ function studentCard(s){
 }
 function renderEleves(){
  $('view-eleves').innerHTML='<h2>Mes élèves</h2><p class="sub">'+DB.students.length+' élèves dans vos '+CLASSES.length+' classes ('+CLASSES.map(function(c){return c+' : '+classStudents(c).length}).join(' · ')+'). Touchez un élève pour ouvrir son dossier complet.</p>'
-  +'<div class="actions"><button class="btn" onclick="openStudentForm()">➕ Ajouter un élève</button><button class="btn secondary" onclick="openStudentEDT(ui.studentId)">📅 Emploi du temps d’un élève</button><button class="btn secondary" onclick="go(\'classes\')">🏫 Voir les classes</button></div>'
+  +'<div class="actions">'+(DB.students.length?'<button class="btn secondary" onclick="openStudentEDT(ui.studentId)">📅 Emploi du temps d’un élève</button>':'')+'<button class="btn secondary" onclick="go(\'classes\')">🏫 Voir les classes</button></div>'
+  +(DB.students.length?'':'<div class="notice">🧑‍🎓 Aucun élève pour le moment. Les comptes élèves sont créés par l’administration (compte secret) : chaque compte créé apparaît aussitôt dans cette liste, dans sa classe, à l’appel et dans les notes.</div>')
   +'<div class="tplcats">'+['Toutes classes'].concat(CLASSES).map(function(c){
      var n=c==='Toutes classes'?DB.students.length:classStudents(c).length;
      return '<button class="'+(ui.eleveCls===c?'on':'')+'" onclick="ui.eleveCls=\''+c+'\';renderEleves()">'+c+' ('+n+')</button>';
@@ -1457,9 +1950,9 @@ function renderStudentList(){
  var html='';
  CLASSES.forEach(function(c){
   var inClass=list.filter(function(s){return s.cls===c});
-  if(inClass.length)html+='<h3 style="font-family:Archivo;margin:16px 0 10px">'+c+' <span style="color:var(--muted);font-size:12px">· '+inClass.length+' élève(s) · moyenne '+fmt(classAvg(c))+'/20 · délégués : '+classDelegues(c).map(function(x){return esc(fullName(x))}).join(', ')+'</span></h3>'+inClass.map(studentCard).join('');
+  if(inClass.length)html+='<h3 style="font-family:Archivo;margin:16px 0 10px">'+c+' <span style="color:var(--muted);font-size:12px">· '+inClass.length+' élève(s) · moyenne '+fmt(classAvg(c))+'/20'+(classDelegues(c).length?' · délégués : '+classDelegues(c).map(function(x){return esc(fullName(x))}).join(', '):'')+'</span></h3>'+sortedStudents(inClass).map(studentCard).join('');
  });
- $('studentList').innerHTML=html||'<div class="card"><div class="empty">Aucun élève trouvé.</div></div>';
+ $('studentList').innerHTML=html||(DB.students.length?'<div class="card"><div class="empty">Aucun élève trouvé avec ces critères.</div></div>':'');
 }
 function openStudent(id){ui.studentId=id;ui.bulletinStudent=id;renderAll();go('eleve')}
 function renderEleve(){
@@ -1563,8 +2056,8 @@ function renderClasses(){
    var late=DB.absences.filter(function(a){var s=studentById(a.studentId);return s&&s.cls===c&&a.type==='Retard'}).length;
    var regimes={};list.forEach(function(s){regimes[s.regime]=(regimes[s.regime]||0)+1});
    return '<div class="clickable"><b style="font-family:Archivo;font-size:17px">'+c+'</b> <span class="pill blue">'+list.length+' élèves</span> <span class="pill">Moyenne '+fmt(classAvg(c))+'/20</span>'
-    +'<p>🗳️ Délégués : '+classDelegues(c).map(function(x){return esc(fullName(x))}).join(', ')+' · '+list.filter(function(s){return s.redoublant}).length+' redoublant(s)'
-    +'<br>🍽️ '+Object.keys(regimes).map(function(r){return regimes[r]+' '+esc(String(r).toLowerCase())+'(s)'}).join(' · ')
+    +'<p>🗳️ Délégués : '+(classDelegues(c).map(function(x){return esc(fullName(x))}).join(', ')||'—')+' · '+list.filter(function(s){return s.redoublant}).length+' redoublant(s)'
+    +'<br>🍽️ '+(Object.keys(regimes).map(function(r){return regimes[r]+' '+esc(String(r).toLowerCase())+'(s)'}).join(' · ')||'aucun élève')
     +' · Groupes TP A ('+list.filter(function(s){return s.groupe==='A'}).length+') / B ('+list.filter(function(s){return s.groupe==='B'}).length+')</p>'
     +'<p>'+abs+' absence(s) · '+late+' retard(s) · '+DB.sanctions.filter(function(x){var s=studentById(x.studentId);return s&&s.cls===c&&!x.cancelled}).length+' sanction(s)/observation(s)</p>'
     +'<p><strong>Matières :</strong> '+SUBJECTS.map(function(s){return s.name}).join(', ')+'</p>'
@@ -1574,7 +2067,7 @@ function renderClasses(){
 }
 function openClass(c){ui.cls=c;renderAll();go('classe')}
 function renderClasse(){
- var c=ui.cls,list=classStudents(c);
+ var c=ui.cls,list=sortedStudents(classStudents(c));
  var abs=DB.absences.filter(function(a){var s=studentById(a.studentId);return s&&s.cls===c});
  var appGen=DB.appreciations.filter(function(a){return !a.studentId&&a.cls===c});
  $('view-classe').innerHTML='<button class="back" onclick="go(\'classes\')">← Retour aux classes</button>'
@@ -1598,13 +2091,14 @@ function renderClasse(){
   +(function(){
      var lv={},opt={};
      list.forEach(function(s){if(s.lv2)lv[s.lv2]=(lv[s.lv2]||0)+1;if(s.option)opt[s.option]=(opt[s.option]||0)+1});
-     return '<div class="row"><div class="ico">🌍</div><div class="grow"><b>Langues vivantes 2</b><p>'+Object.keys(lv).map(function(k){return esc(k)+' : '+lv[k]}).join(' · ')+'</p></div></div>'
-      +'<div class="row"><div class="ico">🎨</div><div class="grow"><b>Options / spécialités</b><p>'+Object.keys(opt).sort().map(function(k){return esc(k)+' : '+opt[k]}).join(' · ')+'</p></div></div>'
-      +'<div class="row"><div class="ico">🗳️</div><div class="grow"><b>Délégués de classe</b><p>'+classDelegues(c).map(function(x){return esc(fullName(x))}).join(', ')+' · '+list.filter(function(s){return s.redoublant}).length+' redoublant(s)</p></div>'
+     return '<div class="row"><div class="ico">🌍</div><div class="grow"><b>Langues vivantes 2</b><p>'+(Object.keys(lv).map(function(k){return esc(k)+' : '+lv[k]}).join(' · ')||'—')+'</p></div></div>'
+      +'<div class="row"><div class="ico">🎨</div><div class="grow"><b>Options / spécialités</b><p>'+(Object.keys(opt).sort().map(function(k){return esc(k)+' : '+opt[k]}).join(' · ')||'—')+'</p></div></div>'
+      +'<div class="row"><div class="ico">🗳️</div><div class="grow"><b>Délégués de classe</b><p>'+(classDelegues(c).map(function(x){return esc(fullName(x))}).join(', ')||'—')+' · '+list.filter(function(s){return s.redoublant}).length+' redoublant(s)</p></div>'
       +'<button class="btn secondary small" onclick="go(\'bulletins\')">🏫 Conseil de classe</button></div>';
     })()
   +'</div>'
-  +'<div class="card"><h3>🧑‍🎓 Élèves de la classe ('+list.length+')</h3></div>'
+  +'<div class="card"><h3>🧑‍🎓 Élèves de la classe ('+list.length+')</h3>'
+  +(list.length?'':'<div class="empty">Aucun élève dans cette classe. Les comptes élèves sont créés par l’administration.</div>')+'</div>'
   +list.map(studentCard).join('')
   +'<div class="card"><h3>🗣️ Appréciations générales de la classe</h3>'
   +(appGen.length?appGen.map(function(a){return '<div class="row"><div class="ico">🗣️</div><div class="grow"><b>'+esc(a.periode)+' · '+esc(a.author)+'</b><p>'+esc(a.text)+'</p></div></div>'}).join(''):'<div class="empty">Aucune appréciation générale pour cette classe.</div>')
@@ -1641,7 +2135,7 @@ function openAppel(cls,slot,date){
  renderAll();go('appel');
 }
 function renderAppel(){
- var list=classStudents(ui.appelCls);
+ var list=sortedStudents(classStudents(ui.appelCls));
  var slots=['08h00 – 08h55','09h00 – 09h55','10h05 – 12h00','13h30 – 14h25','14h35 – 15h30'];
  if(slots.indexOf(ui.appelSlot)<0)slots.unshift(ui.appelSlot);
  var dow=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][new Date(ui.appelDate+'T12:00:00').getDay()];
@@ -1661,6 +2155,7 @@ function renderAppel(){
       +'<div class="stat blue"><b>'+nJust+'</b><span>justifiés parents</span></div></div>';
     })()
   +'<div class="card"><h3>🧑‍🎓 '+ui.appelCls+' — '+list.length+' élèves</h3>'
+  +(list.length?'':'<div class="empty">Aucun élève dans cette classe : rien à appeler. Les comptes élèves sont créés par l’administration.</div>')
   +list.filter(function(s){return (s.first+' '+s.last).toLowerCase().indexOf((ui.appelQuery||'').toLowerCase())>-1}).map(function(s){
     var v=ui.appel[s.id]||'Présent';
     return '<div class="trow"><span class="avatar" style="width:40px;height:40px;border-radius:12px;font-size:13px;border:0;background:'+safeColor(s.color)+'">'+initials(s)+'</span>'
@@ -2033,8 +2528,8 @@ function latestCompLevel(compId,sid){
 }
 function renderCompetences(){
  var classList=classStudents(ui.compCls);
- var student=studentById(ui.compStudent)||DB.students[0];
- var history=DB.compEvals.filter(function(c){return String(c.studentId)===String(student.id)})
+ var student=studentById(ui.compStudent)||DB.students[0]||null;
+ var history=student?DB.compEvals.filter(function(c){return String(c.studentId)===String(student.id)}):[]
   .sort(function(a,b){return a.date<b.date?-1:1});
  $('view-competences').innerHTML='<h2>Compétences</h2><p class="sub">Suivi par compétence, par classe et par élève, avec historique de progression.</p>'
   +'<div class="actions"><button class="btn" onclick="openCompetenceForm()">➕ Nouvelle compétence</button><button class="btn secondary" onclick="openCompEvalForm()">🎯 Évaluer un élève</button></div>'
@@ -2058,13 +2553,14 @@ function renderCompetences(){
     }).join(''):'<div class="empty">Aucun élève dans cette classe.</div>')
   +'</div>'
   +'<div class="card"><h3>🧑‍🎓 Progression d’un élève</h3>'
-  +'<div class="filters"><select onchange="ui.compStudent=this.value;renderAll()" aria-label="Élève des compétences">'
-  +DB.students.map(function(s){return '<option value="'+s.id+'"'+(String(student.id)===String(s.id)?' selected':'')+'>'+esc(fullName(s))+' ('+esc(s.cls)+')</option>'}).join('')+'</select></div>'
+  +(student?'<div class="filters"><select onchange="ui.compStudent=this.value;renderAll()" aria-label="Élève des compétences">'
+  +sortedStudents(DB.students).map(function(s){return '<option value="'+s.id+'"'+(String(student.id)===String(s.id)?' selected':'')+'>'+esc(fullName(s))+' ('+esc(s.cls)+')</option>'}).join('')+'</select></div>'
+  :'<div class="empty">Aucun élève pour le moment : les comptes élèves sont créés par l’administration.</div>')
   +(history.length?history.map(function(c){
      var comp=DB.competences.find(function(x){return x.id===c.competenceId});
      var ev=c.evalId?DB.evaluations.find(function(x){return x.id===c.evalId}):null;
      return '<div class="row"><div class="ico" style="background:'+LEVEL_COLORS[c.level]+'22">🎯</div><div class="grow"><b>'+esc(comp?comp.name:'Compétence supprimée')+'</b><p>'+fmtDate(c.date)+(ev?' · via « '+esc(ev.title)+' »':'')+(c.note?' · '+esc(c.note):'')+'</p></div><span class="pill" style="background:'+LEVEL_COLORS[c.level]+'22;color:'+LEVEL_COLORS[c.level]+'">'+LEVELS[c.level]+'</span></div>';
-    }).join(''):'<div class="empty">Aucune compétence évaluée pour '+esc(fullName(student))+'.</div>')
+    }).join(''):(student?'<div class="empty">Aucune compétence évaluée pour '+esc(fullName(student))+'.</div>':''))
   +'</div>';
 }
 function deleteCompetence(id){
@@ -2091,7 +2587,13 @@ function bulletinData(s,trimestre){
   absNJ:studentAbsences(s.id).filter(function(a){return !a.justified}).length};
 }
 function renderBulletins(){
- var s=studentById(ui.bulletinStudent)||DB.students[0];
+ var s=studentById(ui.bulletinStudent)||DB.students[0]||null;
+ if(!s){
+  $('view-bulletins').innerHTML='<h2>Appréciations et bulletins</h2>'
+   +'<p class="sub">Bulletins générés depuis les notes publiées, les compétences, absences et retards.</p>'
+   +noStudentYetHTML();
+  return;
+ }
  var trim=ui.trimestre||'Trimestre 1';
  var b=bulletinData(s,trim);
  var apps=DB.appreciations.filter(function(a){return String(a.studentId)===String(s.id)&&a.periode===trim});
@@ -2101,7 +2603,7 @@ function renderBulletins(){
  $('view-bulletins').innerHTML='<h2>Appréciations et bulletins</h2><p class="sub">Bulletin fictif généré depuis les notes du trimestre choisi, les compétences, absences et retards enregistrés. Conseil de classe en bas de page.</p>'
   +'<div class="seg">'+TRIMESTRES.map(function(t){return '<button class="'+(trim===t?'on':'')+'" onclick="ui.trimestre=\''+t+'\';renderAll()">'+t+'</button>'}).join('')+'</div>'
   +'<div class="filters"><select onchange="ui.bulletinStudent=this.value;renderAll()" aria-label="Élève du bulletin">'
-  +DB.students.map(function(x){return '<option value="'+x.id+'"'+(String(s.id)===String(x.id)?' selected':'')+'>'+esc(fullName(x))+' ('+esc(x.cls)+')</option>'}).join('')+'</select></div>'
+  +sortedStudents(DB.students).map(function(x){return '<option value="'+x.id+'"'+(String(s.id)===String(x.id)?' selected':'')+'>'+esc(fullName(x))+' ('+esc(x.cls)+')</option>'}).join('')+'</select></div>'
   +'<div class="actions"><button class="btn" onclick="openAppreciationForm('+s.id+')">🗣️ Appréciation individuelle</button>'
   +'<button class="btn secondary" onclick="openAppreciationForm(null,\''+s.cls+'\')">🏫 Appréciation de classe</button>'
   +'<button class="btn secondary" onclick="exportBulletinPDF('+s.id+')">📄 Exporter en PDF</button></div>'
@@ -2371,7 +2873,7 @@ function renderStats(){
      return '<div class="card"><h3>📈 Évolution par trimestre (moyenne pondérée /20)</h3>'+chartRows(rows,20)
       +'<p style="margin:10px 0 0;color:var(--muted);font-size:12.5px">Le trimestre de chaque évaluation se choisit à sa création ; les bulletins suivent le même découpage.</p></div>'
       +'<div class="card"><h3>🏫 Effectifs et régimes</h3>'
-      +chartRows(CLASSES.map(function(c){return {label:c,value:classStudents(c).length,display:String(classStudents(c).length),color:'#2563eb'}}),32)
+      +chartRows(CLASSES.map(function(c){return {label:c,value:classStudents(c).length,display:String(classStudents(c).length),color:'#2563eb'}}),Math.max(1,Math.max.apply(null,CLASSES.map(function(c){return classStudents(c).length}))))
       +'<div class="tagrow">'+Object.keys(regimes).map(function(r){return '<span class="pill blue">🍽️ '+esc(r)+' : '+regimes[r]+'</span>'}).join('')
       +Object.keys(lv).map(function(k){return '<span class="pill">🌍 LV2 '+esc(k)+' : '+lv[k]+'</span>'}).join('')
       +'<span class="pill amber">Redoublants : '+DB.students.filter(function(st){return st.redoublant}).length+'</span>'
@@ -2779,7 +3281,7 @@ function applyTheme(){
 function renderParametres(){
  var p=DB.prof,notif=DB.settings.notif;
  var notifLabels={absence:'Nouvelle absence enregistrée',retard:'Nouveau retard enregistré',note:'Nouvelle note publiée',devoir:'Nouveau devoir créé',echeance:'Date limite d’un devoir proche',message:'Nouveau message reçu',sanction:'Nouvelle sanction enregistrée'};
- $('view-parametres').innerHTML='<h2>Paramètres</h2><p class="sub">Profil du professeur, personnalisation, notifications et sauvegarde JSON de toutes les données fictives.</p>'
+ $('view-parametres').innerHTML='<h2>Paramètres</h2><p class="sub">Profil du professeur, personnalisation, notifications et sauvegarde JSON et synchronisation partagée.</p>'
   +'<div class="card"><h3>👩‍🏫 Informations du professeur</h3><dl class="kv">'
   +'<dt>Nom</dt><dd>'+esc(p.name)+'</dd><dt>Matières enseignées</dt><dd>'+esc(p.subjects)+'</dd>'
   +'<dt>Classes prises en charge</dt><dd>'+esc(p.classes)+'</dd><dt>Année scolaire</dt><dd>'+esc(p.year)+'</dd>'
@@ -2797,13 +3299,13 @@ function renderParametres(){
      +'<input type="checkbox" '+(notif[k]!==false?'checked':'')+' onchange="setNotifPref(\''+k+'\',this.checked)" aria-label="'+notifLabels[k]+'"></div>';
    }).join('')+'</div>'
   +'<div class="card"><h3>💾 Sauvegarde en ligne & JSON</h3>'
-  +'<p style="margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.5">Sauvegarde automatique activée : chaque modification est enregistrée dans le navigateur <strong>et synchronisée en ligne (Supabase)</strong>, puis retrouvée à la réouverture. Hors ligne, tout reste sauvegardé sur l’appareil et la synchronisation repart toute seule au retour du réseau. Vous pouvez aussi exporter toutes les données fictives dans un fichier <strong>.json</strong>, puis le réimporter ici pour restaurer votre partie RP.</p>'
+  +'<p style="margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.5"><strong>Synchronisation partagée activée</strong> : chaque modification (heure de colle, changement de cours, note, absence, devoir, message, annonce…) est envoyée aussitôt sur Supabase et reçue en temps réel par tous les utilisateurs — tout le monde voit la même chose. Hors ligne, les modifications restent sur l’appareil et partent au retour du réseau, fusionnées avec celles des autres. Vous pouvez aussi exporter les données dans un fichier <strong>.json</strong>, puis le réimporter ici (l’import remplace l’état partagé pour tout le monde).</p>'
   +'<p style="margin:0 0 12px;font-size:13px"><strong id="syncStatusSettings">'+esc(syncStatusText)+'</strong></p>'
   +'<div class="btnrow" style="margin:0 0 12px"><button class="btn secondary small" onclick="retryCloudSync()">☁️ Synchroniser maintenant</button></div>'
   +'<div class="actions" style="margin:0"><button class="btn" onclick="exportJSON()">⬇️ Exporter en JSON</button>'
   +'<button class="btn secondary" onclick="document.getElementById(\'jsonImport\').click()">⬆️ Importer un JSON</button></div>'
   +'<div class="btnrow"><button class="btn secondary small" onclick="copyJSON()">📋 Copier le JSON</button>'
-  +'<button class="btn danger small" onclick="resetData()">♻️ Réinitialiser les données fictives</button></div></div>'
+  +'<button class="btn danger small" onclick="resetData()">♻️ Réinitialiser les données du lycée</button></div></div>'
    +annoncesCardHTML(true)
    +sessionCardHTML()
    +'<div class="card"><h3>🕘 Historique des modifications</h3>'
@@ -2821,10 +3323,10 @@ function copyJSON(){
  }else toast('Copie impossible, utilisez l’export JSON ⚠️');
 }
 function resetData(){
- openConfirm('Réinitialiser toutes les données fictives ? Vos modifications RP seront perdues (pensez à exporter le JSON avant).',function(){
+ openConfirm('Réinitialiser toutes les données du lycée ? Avec la synchro partagée, cela efface tout pour tout le monde : élèves, notes, absences, sanctions, messages… (pensez à exporter le JSON avant).',function(){
   DB=ensureSettings(ensureEdt(seedDB()));ui.studentId=1;ui.bulletinStudent=1;ui.threadId=null;
-  logHistory('Données fictives réinitialisées.');saveDB();applyTheme();renderAll();go(roleHome());
-  toast('Données fictives réinitialisées ♻️');
+  logHistory('Données du lycée réinitialisées pour tout le monde.');saveDB();applyTheme();renderAll();go(roleHome());
+  toast('Données réinitialisées pour tout le monde ♻️');
  });
 }
 /* ---------- Plus ---------- */
@@ -2917,15 +3419,19 @@ function openInfo(title,sub,html){
 function closeModal(){$('overlay').classList.remove('on');modalHandler=null}
 $('sheetSubmit').addEventListener('click',function(){if(modalHandler)modalHandler()});
 function studentOptions(selected){
- return DB.students.map(function(s){return {value:s.id,label:fullName(s)+' ('+s.cls+')'}});
+ return sortedStudents(DB.students).map(function(s){return {value:s.id,label:fullName(s)+' ('+s.cls+')'}});
 }
 function subjectOptions(){return SUBJECTS.map(function(s){return s.name})}
 
 function openStudentForm(id){
  var s=id?studentById(id):null;
+ if(!s&&!(typeof session!=='undefined'&&session&&session.role==='admin')){
+  toast('Les comptes élèves sont créés par l’administration 🔐');
+  return;
+ }
  openForm({
   title:s?'✏️ Modifier la fiche élève':'➕ Ajouter un élève',
-  sub:s?'Fiche de '+fullName(s):'Nouvel élève fictif dans vos classes',
+  sub:s?'Fiche de '+fullName(s):'Nouveau compte élève : il apparaîtra aussitôt dans les listes, sa classe, l’appel, les notes et les bulletins, pour tout le monde (synchro partagée).',
   submit:s?'Enregistrer':'Ajouter l’élève',
   fields:[
    {id:'first',label:'Prénom',value:s?s.first:'',required:true},
@@ -2958,12 +3464,13 @@ function openStudentForm(id){
     commit('Fiche élève modifiée : '+fullName(s)+'.');toast('Fiche de '+fullName(s)+' mise à jour ✅');
    }else{
     var newId=Math.max.apply(null,DB.students.map(function(x){return x.id}).concat([0]))+1;
-    var st={id:newId,first:v.first,last:v.last,cls:v.cls,dob:v.dob,color:v.color,ident:newIdent||('ELV-2026-'+String(newId).padStart(3,'0')),pin:v.pin,
+    var st={id:newId,compteCree:true,first:v.first,last:v.last,cls:v.cls,dob:v.dob,color:v.color,ident:newIdent||('ELV-2026-'+String(newId).padStart(3,'0')),pin:v.pin,
      regime:v.regime,lv2:v.lv2,option:v.option,groupe:v.groupe,delegue:v.delegue,redoublant:v.redoublant,extra:v.extra};
     st.info=studentInfoLine(st);
     DB.students.push(st);
     DB.devoirs.forEach(function(d){if(d.cls===st.cls)d.suivi[st.id]={status:'Non rendu',comment:'',note:null}});
     DB.evaluations.forEach(function(ev){if(ev.cls===st.cls&&!ev.grades[st.id])ev.grades[st.id]={value:null,app:''}});
+    ui.studentId=st.id;ui.bulletinStudent=st.id;ui.compStudent=st.id;ui.edtStudentId=st.id;
     commit('Élève ajouté : '+fullName(st)+' ('+st.cls+').');
     toast(fullName(st)+' ajouté en '+st.cls+' 🎒');openStudent(st.id);
    }
@@ -2980,10 +3487,12 @@ function deleteStudent(id){
   DB.appreciations=DB.appreciations.filter(function(a){return String(a.studentId)!==String(id)});
   DB.evaluations.forEach(function(ev){delete ev.grades[id]});
   DB.devoirs.forEach(function(d){delete d.suivi[id]});
-  commit('Élève supprimé : '+fullName(s)+'.');toast('Dossier supprimé 🗑️');go('eleves');
+  commit('Élève supprimé : '+fullName(s)+'.');toast('Dossier supprimé 🗑️');
+  go(typeof session!=='undefined'&&session&&session.role==='admin'?'a-eleves':'eleves');
  });
 }
 function openAbsenceForm(studentId){
+ if(!requireStudent())return;
  openForm({
   title:'🕐 Signaler une absence ou un retard',
   sub:'Elle apparaîtra dans le dossier de l’élève, les notifications et les statistiques.',
@@ -3007,6 +3516,7 @@ function openAbsenceForm(studentId){
  });
 }
 function openSanctionForm(id,studentId,preset){
+ if(!id&&!requireStudent())return;
  preset=preset||{};
  var x=id?DB.sanctions.find(function(s){return s.id===id}):null;
  var pool=preset.cls?DB.students.filter(function(s){return s.cls===preset.cls}):DB.students;
@@ -3241,6 +3751,7 @@ function openCompetenceForm(id){
  });
 }
 function openCompEvalForm(compId){
+ if(!requireStudent())return;
  openForm({
   title:'🎯 Évaluer une compétence',
   sub:'Niveaux : Non atteint · Partiellement atteint · Atteint · Expert.',
@@ -4337,9 +4848,9 @@ function renderVEleve(){
 }
 function renderVPlus(){
  var q=(ui.vQuery||'').toLowerCase();
- var list=DB.students.filter(function(s){
+ var list=sortedStudents(DB.students.filter(function(s){
   return !q||(fullName(s)+' '+s.cls+' '+s.ident).toLowerCase().indexOf(q)>-1;
- });
+ }));
  $('view-v-plus').innerHTML='<h2>Plus</h2><p class="sub">Élèves, annonces et session vie scolaire.</p>'
   +'<div class="gridmenu">'
   +[['v-absences','🕐','Absences & retards',pendingJustifications().length],
@@ -4358,6 +4869,7 @@ function renderVPlus(){
       +'<span class="coursechev">›</span></button>';
     }).join('')
   +(list.length>40?'<p style="color:var(--muted);font-size:12.5px">… et '+(list.length-40)+' autres élèves : précise ta recherche.</p>':'')
+  +(DB.students.length?'':'<div class="empty">Aucun élève pour le moment : les comptes élèves sont créés par l’administration.</div>')
   +'</div>'
   +annoncesCardHTML(true)
   +sessionCardHTML();
@@ -4404,7 +4916,7 @@ function renderAHome(){
   +'<div class="stat red"><b>'+admins.length+'</b><span>compte(s) admin</span></div></div>'
   +'<div class="actions"><button class="btn" onclick="openAccountForm(null,\'prof\')">➕ Professeur</button>'
   +'<button class="btn secondary" onclick="openAccountForm(null,\'vie\')">➕ Surveillant / CPE</button>'
-  +'<button class="btn secondary" onclick="openStudentForm()">➕ Élève</button></div>'
+  +'<button class="btn secondary" onclick="openStudentForm()">➕ Compte élève</button></div>'
   +'<div class="card"><h3>👩‍🏫 Professeurs ('+profs.length+')</h3>'
   +(profs.length?profs.map(accountRowHTML).join(''):'<div class="empty">Aucun compte professeur.</div>')+'</div>'
   +'<div class="card"><h3>⚖️ Vie scolaire & surveillants ('+vies.length+')</h3>'
@@ -4484,13 +4996,15 @@ function deleteAccount(id){
 }
 function renderAEleves(){
  var q=(ui.aQuery||'').toLowerCase(),cls=ui.aCls||'Toutes classes';
- var list=DB.students.filter(function(s){
+ var list=sortedStudents(DB.students.filter(function(s){
   return (cls==='Toutes classes'||s.cls===cls)
    &&(!q||(fullName(s)+' '+s.cls+' '+s.ident).toLowerCase().indexOf(q)>-1);
- });
+ }));
  $('view-a-eleves').innerHTML='<h2>Comptes élèves</h2>'
-  +'<p class="sub">'+list.length+' élève(s) · identifiant ELV-2026-XXX + PIN (0000 par défaut), modifiables dans chaque fiche.</p>'
-  +'<div class="actions"><button class="btn" onclick="openStudentForm()">➕ Ajouter un élève</button></div>'
+  +'<p class="sub">'+DB.students.length+' compte(s) élève · identifiant ELV-2026-XXX + PIN (0000 par défaut), modifiables dans chaque fiche. '
+  +'Chaque compte créé devient un élève partout : listes, classe, appel, notes, bulletins, vie scolaire — et pour tous les utilisateurs grâce à la synchro partagée.</p>'
+  +'<div class="actions"><button class="btn" onclick="openStudentForm()">➕ Créer un compte élève</button></div>'
+  +(DB.students.length?'':'<div class="notice">🧑‍🎓 Aucun élève pour le moment : il n’y a plus d’élèves factices pré-remplis. Crée le premier compte élève, il apparaîtra aussitôt dans sa classe, à l’appel et dans les notes.</div>')
   +'<input class="search" placeholder="🔎 Rechercher un élève, une classe, un identifiant…" value="'+esc(ui.aQuery||'')+'" oninput="ui.aQuery=this.value;renderAElevesKeepFocus(this)" aria-label="Rechercher un élève">'
   +'<div class="filters"><select onchange="ui.aCls=this.value;renderAll()" aria-label="Filtrer par classe">'
   +'<option'+(cls==='Toutes classes'?' selected':'')+'>Toutes classes</option>'
@@ -4505,7 +5019,7 @@ function renderAEleves(){
       +'<button class="btn danger small" onclick="deleteStudent('+s.id+')">🗑️ Supprimer</button></div></div>';
     }).join('')
   +(list.length>60?'<p style="color:var(--muted);font-size:12.5px">… et '+(list.length-60)+' autres élèves : précise ta recherche ou filtre par classe.</p>':'')
-  +(list.length?'':'<div class="card"><div class="empty">Aucun élève avec ces critères.</div></div>');
+  +(list.length||!DB.students.length?'':'<div class="card"><div class="empty">Aucun élève avec ces critères.</div></div>');
 }
 function renderAElevesKeepFocus(input){
  var pos=input.selectionStart;renderAEleves();
@@ -4539,7 +5053,7 @@ function renderAPlus(){
   +'<div class="actions" style="margin:0"><button class="btn" onclick="exportJSON()">⬇️ Exporter en JSON</button>'
   +'<button class="btn secondary" onclick="document.getElementById(\'jsonImport\').click()">⬆️ Importer un JSON</button></div>'
   +'<div class="btnrow"><button class="btn secondary small" onclick="retryCloudSync()">☁️ Synchroniser maintenant</button>'
-  +'<button class="btn danger small" onclick="resetData()">♻️ Réinitialiser les données fictives</button></div></div>'
+  +'<button class="btn danger small" onclick="resetData()">♻️ Réinitialiser les données du lycée</button></div></div>'
   +'<div class="card"><h3>🕘 Historique récent</h3>'
   +(DB.history.length?DB.history.slice(0,15).map(function(h){
      return '<div class="row"><div class="ico">🕘</div><div class="grow"><b style="font-weight:600">'+esc(h.text)+'</b><p>'+fmtDate(h.date)+'</p></div></div>';
