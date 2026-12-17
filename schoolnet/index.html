@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>SchoolNet — Page d’accueil</title>
+<style>
+  :root{
+    --bg:#eaf0f8; --card:#ffffff; --ink:#17243b; --muted:#5d6f8c; --line:#dbe5f2;
+    --blue:#2563eb; --blue-dark:#17458d; --deep:#10264f; --mint:#e7efff;
+    --amber:#e99a19; --red:#dc4545; --purple:#7654d6; --pink:#d94f91; --teal:#0e9594;
+    --shadow:0 18px 44px rgba(16,38,79,.14);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#080f1d; --card:#15233a; --ink:#edf3ff; --muted:#9aabc6; --line:#263752;
+      --mint:#1b3155; --shadow:0 18px 44px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 56px}
+
+  /* ---------- Hero et choix de l’espace ---------- */
+  .hero{
+    position:relative;overflow:hidden;border-radius:28px;color:#fff;
+    background:linear-gradient(135deg,var(--deep) 0%,var(--blue-dark) 48%,#2878ee 100%);
+    padding:34px 24px 30px;box-shadow:var(--shadow);
+  }
+  .hero::after{ /* grille façon emploi du temps, en fond */
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+    background:
+      repeating-linear-gradient(to right,transparent 0 63px,rgba(255,255,255,.55) 63px 64px),
+      repeating-linear-gradient(to bottom,transparent 0 47px,rgba(255,255,255,.55) 47px 48px);
+    -webkit-mask-image:linear-gradient(105deg,transparent 30%,#000 95%);
+            mask-image:linear-gradient(105deg,transparent 30%,#000 95%);
+  }
+  .hero>*{position:relative;z-index:1}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;min-height:36px;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);
+    border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;letter-spacing:.04em;
+  }
+  .badge .dot{width:9px;height:9px;border-radius:50%;background:#4ade80;flex:none}
+  h1{margin:18px 0 6px;font-size:clamp(34px,7vw,56px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
+  h1 .accent{color:#9ec5ff}
+  .lede{margin:0;max-width:700px;font-size:clamp(16px,2.6vw,19px);line-height:1.55;color:#dbe9ff}
+
+  .entry-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:28px}
+  @media (min-width:720px){.entry-grid{grid-template-columns:1fr 1fr}}
+  .entry-card{
+    display:flex;flex-direction:column;gap:10px;min-height:196px;
+    padding:22px;border-radius:22px;text-decoration:none;
+    box-shadow:0 14px 30px rgba(4,20,48,.28);
+  }
+  .entry-card:active{transform:translateY(1px)}
+  .entry-card.prof-entry{background:#fff;color:var(--blue-dark)}
+  .entry-card.student-entry{
+    background:linear-gradient(145deg,#0b6f8e,#155eaa);color:#fff;
+    border:1px solid rgba(255,255,255,.42);
+  }
+  .entry-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .entry-icon{
+    width:56px;height:56px;border-radius:17px;display:grid;place-items:center;flex:none;
+    background:var(--mint);color:var(--blue);
+  }
+  .student-entry .entry-icon{background:rgba(255,255,255,.17);color:#fff}
+  .entry-arrow{
+    width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;
+    background:var(--blue);color:#fff;
+  }
+  .student-entry .entry-arrow{background:#fff;color:#0b6f8e}
+  .entry-card h2{margin:2px 0 0;font-size:clamp(24px,4vw,30px);line-height:1.15;font-weight:850}
+  .entry-card p{margin:0;font-size:16px;line-height:1.55}
+  .prof-entry p{color:#435a7d}
+  .student-entry p{color:#e2f4ff}
+  .entry-link{margin-top:auto;padding-top:8px;font-size:16px;font-weight:850}
+
+  /* ---------- Modules ---------- */
+  .section-head{margin:38px 4px 16px}
+  .section-head h2{margin:0;font-size:clamp(23px,4.5vw,30px);font-weight:800}
+  .section-head p{margin:6px 0 0;color:var(--muted);font-size:16px;line-height:1.55;max-width:720px}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:14px}
+  @media (min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+  @media (min-width:960px){
+    .grid{grid-template-columns:1fr 1fr 1fr 1fr}
+    .grid.student-grid{grid-template-columns:repeat(5,1fr)}
+    .student-grid .card{padding:19px 16px}
+    .student-grid .card h3{font-size:17.5px}
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:20px 18px;display:flex;flex-direction:column;gap:8px;
+  }
+  .icon{
+    width:52px;height:52px;border-radius:15px;display:grid;place-items:center;flex:none;
+    background:var(--mint);color:var(--blue);
+  }
+  .card h3{margin:4px 0 0;font-size:19px;font-weight:800;line-height:1.25}
+  .card p{margin:0;color:var(--muted);font-size:15px;line-height:1.55}
+  .icon.c-amber{color:var(--amber)} .icon.c-red{color:var(--red)}
+  .icon.c-purple{color:var(--purple)} .icon.c-pink{color:var(--pink)}
+  .icon.c-teal{color:var(--teal)}
+
+  /* ---------- Bandeau téléphone ---------- */
+  .phone{
+    margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:24px;
+    padding:24px 22px;display:grid;gap:18px;
+  }
+  @media (min-width:820px){.phone{grid-template-columns:1.15fr .85fr;align-items:center}}
+  .phone h2{margin:0 0 8px;font-size:clamp(21px,4vw,27px);font-weight:800}
+  .phone p{margin:0;color:var(--muted);font-size:16px;line-height:1.6}
+  .phone ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+  .phone li{display:flex;gap:10px;align-items:flex-start;font-size:15.5px;line-height:1.5}
+  .phone li svg{flex:none;margin-top:2px;color:var(--blue)}
+  .mini{
+    border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--bg);
+  }
+  .mini-head{
+    background:linear-gradient(120deg,var(--blue-dark),#2878ee);color:#fff;
+    padding:14px 16px;font-weight:800;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;
+  }
+  .mini-head span:last-child{font-size:12.5px;font-weight:700;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:999px}
+  .mini-row{
+    display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:52px;
+    border-top:1px solid var(--line);font-size:15px;font-weight:600;background:var(--card);
+  }
+  .mini-row:first-of-type{border-top:none}
+  .mini-row .tag{margin-left:auto;font-size:12.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--mint);color:var(--blue);white-space:nowrap}
+  .mini-row .tag.student{background:#dff6f5;color:#087f7e}
+  @media (prefers-color-scheme: dark){.mini-row .tag.student{background:#123c3d;color:#7ee0dc}}
+
+  /* ---------- Bas de page ---------- */
+  .final{
+    margin-top:28px;border-radius:24px;padding:28px 22px;text-align:center;color:#fff;
+    background:linear-gradient(135deg,var(--blue-dark),#2878ee);box-shadow:var(--shadow);
+  }
+  .final h2{margin:0 0 8px;font-size:clamp(22px,4.5vw,30px);font-weight:800}
+  .final p{margin:0 auto 22px;max-width:560px;color:#dbe9ff;font-size:16px;line-height:1.55}
+  .final-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+  .cta{
+    display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:64px;
+    flex:1 1 250px;max-width:360px;background:#fff;color:var(--blue-dark);text-decoration:none;
+    font-size:18px;font-weight:800;padding:14px 24px;border-radius:18px;
+    box-shadow:0 12px 28px rgba(4,20,48,.35);
+  }
+  .cta.student-cta{background:#0b6f8e;color:#fff;border:1px solid rgba(255,255,255,.45)}
+  .cta:active{transform:translateY(1px)}
+  .cta svg{flex:none}
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.6;padding:0 12px}
+  a:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="badge"><span class="dot" aria-hidden="true"></span>PROFESSEUR &amp; ÉLÈVE</span>
+    <h1>SchoolNet<br><span class="accent">RP École Pronote</span></h1>
+    <p class="lede">Un seul établissement, deux espaces façon Pronote : le professeur gère ses classes, l’élève suit ses notes, ses devoirs et son emploi du temps.</p>
+
+    <nav class="entry-grid" aria-label="Choisir un espace">
+      <a class="entry-card prof-entry" href="../rp-ecole-pronote/">
+        <span class="entry-top">
+          <span class="entry-icon">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <span class="entry-arrow">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </span>
+        <h2>Espace professeur</h2>
+        <p>Tes classes, l’appel, les notes, le cahier de textes et les bulletins.</p>
+        <span class="entry-link">Entrer côté professeur</span>
+      </a>
+
+      <a class="entry-card student-entry" href="../rp-ecole-pronote/?espace=eleve">
+        <span class="entry-top">
+          <span class="entry-icon">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg>
+          </span>
+          <span class="entry-arrow">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </span>
+        <h2>Espace élève</h2>
+        <p>Tes notes, tes absences, ton emploi du temps, tes devoirs et tes messages.</p>
+        <span class="entry-link">Entrer côté élève</span>
+      </a>
+    </nav>
+  </header>
+
+  <div class="section-head" id="espace-eleve">
+    <h2>Côté élève, tout ton suivi au même endroit</h2>
+    <p>Les informations qui te concernent directement, présentées simplement pour être consultées entre deux cours.</p>
+  </div>
+
+  <section class="grid student-grid" aria-label="Modules de l’espace élève">
+    <article class="card">
+      <span class="icon c-purple"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10M18 20V4M6 20v-4"/></svg></span>
+      <h3>Mes notes</h3>
+      <p>Tes évaluations et tes moyennes, matière par matière, au fil du trimestre.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-red"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <h3>Mes absences</h3>
+      <p>Le suivi de tes absences et de tes retards, jour après jour.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-teal"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+      <h3>Mon emploi du temps</h3>
+      <p>Tes cours de la semaine, pour savoir où tu dois être et quand.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-amber"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+      <h3>Mes devoirs</h3>
+      <p>Le travail à faire pour chaque cours, regroupé au même endroit.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-pink"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+      <h3>Mes messages</h3>
+      <p>Tes échanges avec l’établissement, sans quitter SchoolNet.</p>
+    </article>
+  </section>
+
+  <div class="section-head" id="espace-professeur">
+    <h2>Côté professeur, tout ton établissement module par module</h2>
+    <p>Chaque partie de l’app correspond à un vrai geste du quotidien d’un prof, de l’appel du matin au conseil de classe.</p>
+  </div>
+
+  <section class="grid" aria-label="Modules de l’espace professeur">
+    <article class="card">
+      <span class="icon"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+      <h3>Classes &amp; élèves</h3>
+      <p>Tes classes et leurs listes d’élèves, avec la fiche de chacun sous la main.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-purple"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10M18 20V4M6 20v-4"/></svg></span>
+      <h3>Notes</h3>
+      <p>Saisie des évaluations, coefficients et moyennes calculées au fil du trimestre.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-red"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <h3>Absences &amp; retards</h3>
+      <p>L’appel en quelques touches, avec le suivi des absences et des retards de chaque élève.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-teal"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+      <h3>Emploi du temps</h3>
+      <p>Tes cours de la semaine, classe par classe, pour savoir où tu dois être et quand.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-amber"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+      <h3>Cahier de textes</h3>
+      <p>Le contenu de chaque séance et les devoirs à faire, consignés cours après cours.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-pink"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
+      <h3>Sanctions</h3>
+      <p>Observations, punitions et retenues, avec l’historique de chaque élève.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M9 11h2"/></svg></span>
+      <h3>Bulletins</h3>
+      <p>Les moyennes et appréciations du trimestre, prêtes pour le conseil de classe.</p>
+    </article>
+
+    <article class="card">
+      <span class="icon c-purple"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6M9 10h.01M15 10h.01M12 13h.01"/></svg></span>
+      <h3>Conseil de classe</h3>
+      <p>Le bilan de la classe au complet : résultats, assiduité et comportement.</p>
+    </article>
+  </section>
+
+  <section class="phone" aria-label="Pensée pour le téléphone">
+    <div>
+      <h2>Pensée pour le téléphone, des deux côtés du bureau</h2>
+      <p>L’interface reprend les codes bleus de Pronote, avec de grosses zones tactiles pour le professeur comme pour l’élève.</p>
+      <ul>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Le choix entre professeur et élève se fait dès l’accueil, en un toucher.</li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>L’appel, les notes et les devoirs restent lisibles sans zoomer.</li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Tout reste clair en plein jour comme en mode sombre le soir.</li>
+      </ul>
+    </div>
+    <div class="mini" aria-hidden="true">
+      <div class="mini-head"><span>Accès rapides</span><span>SchoolNet</span></div>
+      <div class="mini-row">Faire l’appel<span class="tag">Professeur</span></div>
+      <div class="mini-row">Saisir les notes<span class="tag">Professeur</span></div>
+      <div class="mini-row">Consulter mes notes<span class="tag student">Élève</span></div>
+      <div class="mini-row">Voir mes devoirs<span class="tag student">Élève</span></div>
+      <div class="mini-row">Lire mes messages<span class="tag student">Élève</span></div>
+    </div>
+  </section>
+
+  <section class="final">
+    <h2>La sonnerie a retenti, choisis ton espace</h2>
+    <p>Entre côté professeur pour gérer tes classes, ou côté élève pour suivre ta scolarité.</p>
+    <div class="final-actions">
+      <a class="cta" href="../rp-ecole-pronote/">
+        Espace professeur
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <a class="cta student-cta" href="../rp-ecole-pronote/?espace=eleve">
+        Espace élève
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <footer>SchoolNet — RP École Pronote, les espaces professeur et élève façon Pronote.</footer>
+</div>
+</body>
+</html>
