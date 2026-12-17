@@ -471,7 +471,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    <form class="portalform on" id="form-prof" onsubmit="return loginProf(event)">
     <h2>Espace professeur</h2>
     <p class="sub">Classes, notes, appel, cahier de textes, bulletins…</p>
-    <p class="hint">🔑 RP fictif : identifiant <strong>mme.perrin</strong> · code PIN <strong>1234</strong> (modifiable dans les Paramètres).</p>
     <div class="field"><label for="loginProfIdent">Identifiant</label><input id="loginProfIdent" autocomplete="username" placeholder="Ex : mme.perrin" value="mme.perrin"></div>
     <div class="field"><label for="loginProfPin">Code PIN</label><input id="loginProfPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
     <button class="btn" type="submit">Se connecter</button>
@@ -480,7 +479,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    <form class="portalform" id="form-eleve" onsubmit="return loginEleve(event)">
     <h2>Espace élève</h2>
     <p class="sub">Tes notes, ton emploi du temps, tes devoirs, ta vie scolaire…</p>
-    <p class="hint">🔑 Ton identifiant t’est donné par l’administration à la création de ton compte (format <strong>ELV-2026-XXX</strong>) · code PIN <strong>0000</strong> par défaut.</p>
     <div class="field"><label for="loginEleveIdent">Identifiant élève</label><input id="loginEleveIdent" autocomplete="username" placeholder="Ex : ELV-2026-001"></div>
     <div class="field"><label for="loginElevePin">Code PIN</label><input id="loginElevePin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
     <button class="btn" type="submit">Se connecter</button>
@@ -489,7 +487,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    <form class="portalform" id="form-vie" onsubmit="return loginVie(event)">
     <h2>Espace vie scolaire</h2>
     <p class="sub">Absences, retards, retenues, sanctions et justifications.</p>
-    <p class="hint">🔑 RP fictif : identifiant <strong>mme.sorel</strong> (CPE) · code PIN <strong>1234</strong>. Les surveillants (AED) ont aussi leur compte.</p>
     <div class="field"><label for="loginVieIdent">Identifiant</label><input id="loginVieIdent" autocomplete="username" placeholder="Ex : mme.sorel" value="mme.sorel"></div>
     <div class="field"><label for="loginViePin">Code PIN</label><input id="loginViePin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
     <button class="btn" type="submit">Se connecter</button>
