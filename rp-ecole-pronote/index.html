@@ -475,7 +475,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div class="field"><label for="loginProfIdent">Identifiant</label><input id="loginProfIdent" autocomplete="username" placeholder="Ex : mme.perrin" value="mme.perrin"></div>
     <div class="field"><label for="loginProfPin">Code PIN</label><input id="loginProfPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
     <button class="btn" type="submit">Se connecter</button>
-    <button class="btn secondary" type="button" onclick="quickLogin('prof')">⚡ Connexion rapide — Mme Perrin</button>
    </form>
 
    <form class="portalform" id="form-eleve" onsubmit="return loginEleve(event)">
@@ -485,7 +484,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div class="field"><label for="loginEleveIdent">Identifiant élève</label><input id="loginEleveIdent" autocomplete="username" placeholder="Ex : ELV-2026-001" value="ELV-2026-001"></div>
     <div class="field"><label for="loginElevePin">Code PIN</label><input id="loginElevePin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
     <button class="btn" type="submit">Se connecter</button>
-    <button class="btn secondary" type="button" onclick="quickLogin('eleve')">⚡ Connexion rapide — Léa Martin (Terminale B)</button>
    </form>
 
    <form class="portalform" id="form-vie" onsubmit="return loginVie(event)">
@@ -495,7 +493,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div class="field"><label for="loginVieIdent">Identifiant</label><input id="loginVieIdent" autocomplete="username" placeholder="Ex : mme.sorel" value="mme.sorel"></div>
     <div class="field"><label for="loginViePin">Code PIN</label><input id="loginViePin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
     <button class="btn" type="submit">Se connecter</button>
-    <button class="btn secondary" type="button" onclick="quickLogin('vie')">⚡ Connexion rapide — Mme Sorel (CPE)</button>
    </form>
 
    <form class="portalform" id="form-admin" onsubmit="return loginAdmin(event)">
@@ -3610,16 +3607,6 @@ function loginEleve(e){
  if(String(pin||'')!==String(s.pin||'0000')){portalError('Code PIN incorrect pour '+fullName(s)+'. Par défaut : 0000.');return false}
  startSession({role:'eleve',studentId:s.id,name:fullName(s)});
  return false;
-}
-function quickLogin(role){
- if(role==='eleve'){
-  var s=studentById(1)||DB.students[0];
-  if(!s){portalError('Aucun élève dans la base pour le moment.');return}
-  startSession({role:'eleve',studentId:s.id,name:fullName(s)});return;
- }
- var a=(DB.accounts||[]).find(function(x){return x.role===role&&x.active!==false});
- if(!a){portalError('Aucun compte actif pour cet espace.');return}
- startSession({role:role,accountId:a.id,name:a.name});
 }
 function impersonateAccount(id){
  var a=accountById(id);if(!a)return;
