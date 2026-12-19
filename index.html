@@ -74,6 +74,8 @@
     width:92px;height:92px;flex:0 0 92px;border-radius:22px;object-fit:cover;
     border:1px solid var(--line);background:var(--panel2);
   }
+  .icon-svg{display:flex;align-items:center;justify-content:center;color:var(--a)}
+  .icon-svg svg{width:58px;height:58px}
   .kicker{
     font-family:"IBM Plex Mono",monospace;font-size:12.5px;font-weight:600;
     letter-spacing:.09em;text-transform:uppercase;color:var(--a);margin:4px 0 7px;
@@ -119,7 +121,7 @@
   <div class="toolbar">
     <label class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-      <input id="q" type="search" placeholder="Chercher un jeu… (ascenseur, Arduino, baie, alarme)" aria-label="Chercher un jeu" autocomplete="off">
+      <input id="q" type="search" placeholder="Chercher un jeu… (usine, porte, ascenseur, Arduino, baie, alarme)" aria-label="Chercher un jeu" autocomplete="off">
     </label>
     <div class="count" id="count" aria-live="polite"></div>
   </div>
@@ -182,11 +184,39 @@
       <span class="open">Ouvrir On Fire <span class="arrow" aria-hidden="true">→</span></span>
     </a>
 
+    <a class="card" style="--a:#f59e0b" href="factory-sandbox/"
+       data-search="factory sandbox usine production industrielle machines convoyeurs fabrication atelier industrie">
+      <div class="top">
+        <div class="icon icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l6 4v-4l6 4V6h6v15H3Z"/><path d="M7 17h2M12 17h2M17 17h2"/></svg></div>
+        <div>
+          <p class="kicker">Industrie · Production</p>
+          <h2>Factory Sandbox</h2>
+        </div>
+      </div>
+      <p class="desc">Construis ton usine en monde libre : machines, convoyeurs, matières premières et chaînes de production personnalisées.</p>
+      <div class="tags"><span class="tag">237 machines</span><span class="tag">Convoyeurs</span><span class="tag">Sandbox</span></div>
+      <span class="open">Ouvrir Factory Sandbox <span class="arrow" aria-hidden="true">→</span></span>
+    </a>
+
+    <a class="card" style="--a:#22c55e" href="doorlab/"
+       data-search="doorlab porte portes automatiques coulissante battante radar detecteur panne maintenance">
+      <div class="top">
+        <div class="icon icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h7v17M20 21V4h-7v17"/><path d="M2 21h20M8 12h.01M16 12h.01"/></svg></div>
+        <div>
+          <p class="kicker">Automatismes · Portes</p>
+          <h2>DoorLab — Portes automatiques</h2>
+        </div>
+      </div>
+      <p class="desc">Teste des portes automatiques d’architectures différentes, leurs radars, leurs commandes et leurs pannes.</p>
+      <div class="tags"><span class="tag">20 portes</span><span class="tag">Radars</span><span class="tag">Pannes</span></div>
+      <span class="open">Ouvrir DoorLab <span class="arrow" aria-hidden="true">→</span></span>
+    </a>
+
   </section>
 
   <div class="empty" id="empty">
     <strong>Aucun jeu ne correspond</strong>
-    Essaie « ascenseur », « Arduino », « baie » ou « alarme ».
+    Essaie « usine », « porte », « ascenseur », « Arduino », « baie » ou « alarme ».
   </div>
 
   <footer><span class="panda" aria-hidden="true">🐼</span><br>Bon jeu, Jessy. — Pandouille la fripouille</footer>
